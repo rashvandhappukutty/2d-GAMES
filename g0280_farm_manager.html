@@ -963,6 +963,368 @@
       updateHUD();
     }
 
+    // =========================================================================
+    // 7. SIMULATION UPDATE LOOP
+    // =========================================================================
+    function isProtectedByScarecrow(plot) {
+      for (const other of plots) {
+        if (!other.hasScarecrow) continue;
+        const dr = Math.abs(other.row - plot.row);
+        const dc = Math.abs(other.col - plot.col);
+        if (dr <= 1 && dc <= 1) return true; // Guards 3x3 surrounding zone!
+      }
+      return false;
+    }
+
+    function update(dt) {
+      // Decay floating texts & particles
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        floatingTexts[i].y -= 28 * dt;
+        floatingTexts[i].life -= dt;
+        if (floatingTexts[i].life <= 0) floatingTexts.splice(i, 1);
+      }
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 90 * dt;
+        p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+
+      if (gameState !== 'PLAYING') return;
+
+      totalElapsed += dt;
+      if (seasonAnnouncementTimer > 0) seasonAnnouncementTimer -= dt;
+      if (farmer.actionAnim > 0) farmer.actionAnim -= dt;
+
+      // 1. Two-Season Progression (Season 1: Spring -> Season 2: Summer)
+      const totalDuration = currentLevel.seasonDuration * 2;
+      if (currentSeason === 'SPRING' && totalElapsed >= currentLevel.seasonDuration) {
+        currentSeason = 'SUMMER';
+        seasonAnnouncementTimer = 2.8;
+        sfx.playSeasonChange();
+        spawnFloatingText(width * 0.5, height * 0.25, '☀️ SUMMER SEASON BEGINS!', '#fbbf24');
+      }
+
+      if (totalElapsed >= totalDuration) {
+        evaluateEndOfYear();
+        return;
+      }
+
+      // 2. Well Water Regeneration
+      if (wellWater < currentLevel.wellMax) {
+        wellWater = Math.min(currentLevel.wellMax, wellWater + currentLevel.wellRegen * dt);
+      }
+
+      // 3. Farmer Movement (Keyboard WASD/Arrows OR Click-to-Walk)
+      let moveX = 0;
+      let moveY = 0;
+      if (keys.a) moveX -= 1;
+      if (keys.d) moveX += 1;
+      if (keys.w) moveY -= 1;
+      if (keys.s) moveY += 1;
+
+      if (moveX !== 0 || moveY !== 0) {
+        // Manual keyboard overrides auto-walk target
+        farmer.targetX = null;
+        farmer.targetY = null;
+        farmer.pendingAction = null;
+        const len = Math.hypot(moveX, moveY);
+        moveX /= len;
+        moveY /= len;
+      } else if (farmer.targetX !== null && farmer.targetY !== null) {
+        const dx = farmer.targetX - farmer.x;
+        const dy = farmer.targetY - farmer.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist <= 10) {
+          farmer.x = farmer.targetX;
+          farmer.y = farmer.targetY;
+          farmer.targetX = null;
+          farmer.targetY = null;
+          if (farmer.pendingAction) {
+            const act = farmer.pendingAction;
+            farmer.pendingAction = null;
+            if (act.type === 'plot') interactWithPlot(act.ref);
+            else if (act.type === 'well') refillWaterCan();
+            else if (act.type === 'crow') shooCrow(act.ref);
+            else if (act.type === 'gopher') bonkGopher(act.ref);
+          }
+        } else {
+          moveX = dx / dist;
+          moveY = dy / dist;
+        }
+      }
+
+      // Check muddy puddle slowdown
+      let inMud = false;
+      for (const pud of puddles) {
+        if (Math.hypot(farmer.x - pud.x, farmer.y - pud.y) < pud.r) {
+          inMud = true;
+          break;
+        }
+      }
+
+      if (moveX !== 0 || moveY !== 0) {
+        const spd = farmer.speed * (inMud ? 0.55 : 1.0);
+        farmer.x = Math.max(28, Math.min(width - 28, farmer.x + moveX * spd * dt));
+        farmer.y = Math.max(44, Math.min(height - 76, farmer.y + moveY * spd * dt));
+        if (Math.abs(moveX) > 0.1) farmer.facing = moveX > 0 ? 1 : -1;
+        farmer.walkBob += dt * 14;
+      } else {
+        farmer.walkBob = 0;
+      }
+
+      // Auto-shoo crows if farmer walks right next to them
+      for (const c of crows) {
+        if (!c.scared && Math.hypot(farmer.x - c.x, farmer.y - c.y) < 46) {
+          shooCrow(c);
+        }
+      }
+
+      // 4. Soil Plots & Crop Growth Simulation
+      const baseEvap =
+        currentSeason === 'SPRING' ? currentLevel.evapSpring : currentLevel.evapSummer;
+
+      for (const p of plots) {
+        // Evaporation
+        const cropWaterFactor = p.crop ? CROPS[p.crop].waterNeed : 0.025;
+        const evapRate = activeRainTimer > 0 ? 0 : baseEvap + cropWaterFactor * 0.5;
+        p.moisture = Math.max(0, Math.min(1, p.moisture - evapRate * dt));
+
+        if (p.crop && !p.hasWeed) {
+          const cropDef = CROPS[p.crop];
+          const inIdealSeason = currentSeason === cropDef.idealSeason;
+          const seasonSpeedMult = inIdealSeason
+            ? 1.25
+            : currentLevel.strictSeasonPenalty
+            ? 0.65
+            : 0.9;
+
+          if (p.moisture > 0.08) {
+            // Healthy watered growth
+            const growRate = (100 / cropDef.growTime) * seasonSpeedMult;
+            p.growth = Math.min(100, p.growth + growRate * dt);
+            p.wilt = Math.max(0, p.wilt - dt * 0.12);
+          } else {
+            // Dry soil halts growth and slowly wilts crop
+            p.wilt = Math.min(1, p.wilt + dt * 0.14);
+            if (p.wilt >= 1.0) {
+              // Crop withered completely!
+              p.crop = null;
+              p.growth = 0;
+              p.wilt = 0;
+              spawnFloatingText(
+                p.x + p.w * 0.5,
+                p.y + p.h * 0.4,
+                'CROP WITHERED!',
+                '#fb7185'
+              );
+            }
+          }
+        }
+      }
+
+      // 5. Hazard Spawners & Updates
+      // 5A. Hungry Crows
+      if (currentLevel.crowInterval > 0) {
+        crowTimer -= dt;
+        if (crowTimer <= 0) {
+          crowTimer = currentLevel.crowInterval * (currentSeason === 'SUMMER' ? 0.85 : 1.0);
+          spawnCrow();
+        }
+      }
+
+      for (let i = crows.length - 1; i >= 0; i--) {
+        const c = crows[i];
+        c.wingPhase += dt * 16;
+        if (c.scared) {
+          c.x += c.vx * dt;
+          c.y += c.vy * dt;
+          if (c.x < -50 || c.x > width + 50 || c.y < -50) crows.splice(i, 1);
+          continue;
+        }
+
+        const targetPlot = plots[c.targetPlotIdx];
+        if (!targetPlot || !targetPlot.crop || isProtectedByScarecrow(targetPlot)) {
+          // Scarecrow repelled or crop gone -> fly away
+          c.scared = true;
+          c.vx = 240;
+          c.vy = -180;
+          continue;
+        }
+
+        const tx = targetPlot.x + targetPlot.w * 0.5;
+        const ty = targetPlot.y + targetPlot.h * 0.45;
+        const dx = tx - c.x;
+        const dy = ty - c.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist > 12) {
+          c.x += (dx / dist) * 115 * dt;
+          c.y += (dy / dist) * 115 * dt;
+        } else {
+          // Pecking crop!
+          targetPlot.growth = Math.max(0, targetPlot.growth - 14 * dt);
+          c.peckTimer += dt;
+          if (c.peckTimer >= 2.2) {
+            c.peckTimer = 0;
+            spawnFloatingText(tx, ty - 16, 'CROW PECKING!', '#fb7185');
+          }
+        }
+      }
+
+      // 5B. Spreading Weeds
+      if (currentLevel.weedInterval > 0) {
+        weedTimer -= dt;
+        if (weedTimer <= 0) {
+          weedTimer = currentLevel.weedInterval;
+          spawnOrSpreadWeed();
+        }
+      }
+
+      // 5C. Burrowing Gophers (Levels 4 & 5)
+      if (currentLevel.gopherInterval > 0) {
+        gopherTimer -= dt;
+        if (gopherTimer <= 0) {
+          gopherTimer = currentLevel.gopherInterval;
+          spawnGopher();
+        }
+      }
+
+      for (let i = gophers.length - 1; i >= 0; i--) {
+        const g = gophers[i];
+        g.timer -= dt;
+        if (g.retreating) {
+          if (g.timer <= 0) gophers.splice(i, 1);
+          continue;
+        }
+        if (g.timer <= 0) {
+          // Gopher ruins crop on its plot and retreats
+          const p = plots[g.plotIdx];
+          if (p && p.crop) {
+            p.crop = null;
+            p.growth = 0;
+            p.wilt = 0;
+            spawnFloatingText(g.x, g.y - 18, 'GOPHER ATE CROP!', '#fb7185');
+          }
+          gophers.splice(i, 1);
+        }
+      }
+
+      // 5D. Flash Rainstorms (Levels 4 & 5)
+      if (currentLevel.stormInterval > 0) {
+        stormTimer -= dt;
+        if (stormTimer <= 0) {
+          stormTimer = currentLevel.stormInterval;
+          activeRainTimer = 5.5;
+          sfx.playWater();
+          spawnFloatingText(width * 0.5, height * 0.28, '⛈️ FLASH RAINSTORM!', '#38bdf8');
+          // Spawn 2 muddy puddles around field edges
+          for (let k = 0; k < 2; k++) {
+            puddles.push({
+              x: layout.gridX + Math.random() * (currentLevel.cols * layout.cellW),
+              y: layout.gridY - 22 + Math.random() * (currentLevel.rows * layout.cellH + 44),
+              r: 24,
+              life: 16
+            });
+          }
+          spawnOrSpreadWeed();
+        }
+      }
+
+      if (activeRainTimer > 0) {
+        activeRainTimer -= dt;
+        for (const p of plots) {
+          p.moisture = Math.min(1, p.moisture + 0.25 * dt);
+        }
+        for (let r = 0; r < 3; r++) {
+          rainDrops.push({
+            x: Math.random() * width,
+            y: -10,
+            vy: 420 + Math.random() * 140
+          });
+        }
+      }
+
+      for (let i = rainDrops.length - 1; i >= 0; i--) {
+        rainDrops[i].y += rainDrops[i].vy * dt;
+        rainDrops[i].x -= 65 * dt;
+        if (rainDrops[i].y > height) rainDrops.splice(i, 1);
+      }
+
+      for (let i = puddles.length - 1; i >= 0; i--) {
+        puddles[i].life -= dt;
+        if (puddles[i].life <= 0) puddles.splice(i, 1);
+      }
+
+      updateHUD();
+    }
+
+    function spawnCrow() {
+      const candidates = plots
+        .map((p, idx) => ({ p, idx }))
+        .filter(({ p }) => p.crop && !isProtectedByScarecrow(p));
+      if (candidates.length === 0) return;
+
+      const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+      const fromLeft = Math.random() < 0.5;
+      crows.push({
+        x: fromLeft ? -25 : width + 25,
+        y: 60 + Math.random() * (height * 0.5),
+        targetPlotIdx: chosen.idx,
+        scared: false,
+        vx: 0,
+        vy: 0,
+        wingPhase: 0,
+        peckTimer: 0
+      });
+    }
+
+    function spawnOrSpreadWeed() {
+      // Check if existing weeds can spread to an adjacent plot
+      const existingWeeds = plots.filter(p => p.hasWeed);
+      if (existingWeeds.length > 0 && Math.random() < 0.55) {
+        const src = existingWeeds[Math.floor(Math.random() * existingWeeds.length)];
+        const neighbors = plots.filter(
+          p =>
+            !p.hasWeed &&
+            !p.hasScarecrow &&
+            Math.abs(p.row - src.row) + Math.abs(p.col - src.col) === 1
+        );
+        if (neighbors.length > 0) {
+          const target = neighbors[Math.floor(Math.random() * neighbors.length)];
+          target.hasWeed = true;
+          spawnFloatingText(target.x + target.w * 0.5, target.y + 10, 'WEED SPREAD!', '#a3e635');
+          return;
+        }
+      }
+
+      // Otherwise spawn a fresh weed on an unprotected plot
+      const openPlots = plots.filter(p => !p.hasWeed && !p.hasScarecrow);
+      if (openPlots.length === 0) return;
+      const pick = openPlots[Math.floor(Math.random() * openPlots.length)];
+      pick.hasWeed = true;
+      spawnFloatingText(pick.x + pick.w * 0.5, pick.y + 10, 'WEED SPROUTED!', '#a3e635');
+    }
+
+    function spawnGopher() {
+      const candidates = plots
+        .map((p, idx) => ({ p, idx }))
+        .filter(({ p }) => p.crop && !p.hasScarecrow && !gophers.some(g => g.plotIdx === idx));
+      if (candidates.length === 0) return;
+
+      const pick = candidates[Math.floor(Math.random() * candidates.length)];
+      gophers.push({
+        plotIdx: pick.idx,
+        x: pick.p.x + pick.p.w * 0.5,
+        y: pick.p.y + pick.p.h * 0.55,
+        timer: 4.5, // Player has 4.5s to bonk the gopher!
+        retreating: false
+      });
+      spawnFloatingText(pick.p.x + pick.p.w * 0.5, pick.p.y, 'GOPHER MOUND!', '#fbbf24');
+    }
+
   </script>
 </body>
 </html>
