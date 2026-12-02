@@ -380,6 +380,170 @@
 
     const sfx = new FarmAudio();
 
+    // =========================================================================
+    // 2. CROP & TOOL DEFINITIONS
+    // =========================================================================
+    const CROPS = {
+      turnip: {
+        id: 'turnip',
+        name: 'Turnip',
+        idealSeason: 'SPRING',
+        growTime: 10.5, // seconds when watered
+        waterNeed: 0.055, // moisture drain per sec
+        baseGold: 45,
+        color: '#f472b6',
+        leafColor: '#34d399',
+        badge: 'SPRING 2×'
+      },
+      corn: {
+        id: 'corn',
+        name: 'Sweet Corn',
+        idealSeason: 'SUMMER',
+        growTime: 13.0,
+        waterNeed: 0.070,
+        baseGold: 65,
+        color: '#facc15',
+        leafColor: '#22c55e',
+        badge: 'SUMMER 2×'
+      },
+      sunflower: {
+        id: 'sunflower',
+        name: 'Sunflower',
+        idealSeason: 'SUMMER',
+        growTime: 15.5,
+        waterNeed: 0.090,
+        baseGold: 95,
+        color: '#fb923c',
+        leafColor: '#16a34a',
+        badge: 'HIGH GOLD'
+      }
+    };
+
+    const TOOLS = [
+      { id: 'hoe',       key: '1', label: 'Hoe / Clear', icon: '⛏️', color: 'border-stone-400 text-stone-200' },
+      { id: 'turnip',    key: '2', label: 'Turnip (Spr)', icon: '🌱', color: 'border-pink-400 text-pink-200' },
+      { id: 'corn',      key: '3', label: 'Corn (Sum)',   icon: '🌽', color: 'border-amber-400 text-amber-200' },
+      { id: 'sunflower', key: '4', label: 'Sunflwr ($$)', icon: '🌻', color: 'border-orange-400 text-orange-200' },
+      { id: 'water',     key: '5', label: 'Water Can',   icon: '💧', color: 'border-sky-400 text-sky-200' },
+      { id: 'scarecrow', key: '6', label: 'Scarecrow',   icon: '🎃', color: 'border-cyan-400 text-cyan-200' }
+    ];
+
+    // =========================================================================
+    // 3. FIVE PROGRESSIVE SIMULATION LEVELS
+    // =========================================================================
+    const LEVELS = [
+      {
+        id: 1,
+        name: "Sunny Valley",
+        subtitle: "Guided Two-Season Tutorial",
+        cols: 4,
+        rows: 3,
+        seasonDuration: 42, // 42s Spring + 42s Summer = 84s total
+        targetCrops: 8,
+        targetGold: 360,
+        canMax: 10,
+        wellMax: 999,
+        wellRegen: 99,
+        evapSpring: 0.045,
+        evapSummer: 0.065,
+        crowInterval: 0,      // No crows in tutorial
+        weedInterval: 26,     // Very gentle single weed demo
+        gopherInterval: 0,
+        stormInterval: 0,
+        maxScarecrows: 1,
+        strictSeasonPenalty: false,
+        tip: "TUTORIAL: Click empty soil to plant Turnips in Spring & Corn in Summer. Refill at the Stone Well on the left!"
+      },
+      {
+        id: 2,
+        name: "Crow & Blight Meadow",
+        subtitle: "Hungry Crows & Spreading Weeds",
+        cols: 4,
+        rows: 3,
+        seasonDuration: 45,
+        targetCrops: 11,
+        targetGold: 560,
+        canMax: 10,
+        wellMax: 999,
+        wellRegen: 99,
+        evapSpring: 0.055,
+        evapSummer: 0.080,
+        crowInterval: 11.5,   // Crows swoop in to steal crops
+        weedInterval: 13.0,   // Weeds spawn & spread to neighbors
+        gopherInterval: 0,
+        stormInterval: 0,
+        maxScarecrows: 2,
+        strictSeasonPenalty: false,
+        tip: "HAZARDS: Hungry Crows target growing crops! Click crows to shoo them, place Scarecrows (Key 6), and Hoe weeds before they spread!"
+      },
+      {
+        id: 3,
+        name: "Heatwave Ridge",
+        subtitle: "Summer Drought & Well Reserves",
+        cols: 5,
+        rows: 3,
+        seasonDuration: 46,
+        targetCrops: 13,
+        targetGold: 780,
+        canMax: 9,
+        wellMax: 18,          // Well holds 18 charges and regenerates 1 per 2.2s
+        wellRegen: 0.48,
+        evapSpring: 0.062,
+        evapSummer: 0.115,    // Intense Summer evaporation!
+        crowInterval: 13.0,
+        weedInterval: 15.0,
+        gopherInterval: 0,
+        stormInterval: 0,
+        maxScarecrows: 2,
+        strictSeasonPenalty: true,
+        tip: "DROUGHT ALERT: Summer heat dries soil 2× faster and the Well has limited reserve! Plant Sunflowers & Corn in Summer for 2× Gold!"
+      },
+      {
+        id: 4,
+        name: "Storm & Gopher Hollow",
+        subtitle: "Burrowing Gophers & Flash Storms",
+        cols: 5,
+        rows: 3,
+        seasonDuration: 48,
+        targetCrops: 15,
+        targetGold: 950,
+        canMax: 10,
+        wellMax: 24,
+        wellRegen: 0.65,
+        evapSpring: 0.058,
+        evapSummer: 0.095,
+        crowInterval: 12.5,
+        weedInterval: 14.0,
+        gopherInterval: 11.0, // Gophers pop up to ruin plots
+        stormInterval: 24.0,  // Flash rainstorms water fields but spawn mud & weeds
+        maxScarecrows: 2,
+        strictSeasonPenalty: true,
+        tip: "STORM & GOPHERS: Click Gopher mounds quickly to bonk them! Flash Rainstorms water all crops automatically but leave muddy puddles & weeds."
+      },
+      {
+        id: 5,
+        name: "Grand Harvest Mastery",
+        subtitle: "Two-Season Championship",
+        cols: 5,
+        rows: 4,
+        seasonDuration: 50,
+        targetCrops: 20,
+        targetGold: 1350,
+        canMax: 10,
+        wellMax: 22,
+        wellRegen: 0.60,
+        evapSpring: 0.068,
+        evapSummer: 0.115,
+        crowInterval: 10.0,
+        weedInterval: 11.5,
+        gopherInterval: 10.5,
+        stormInterval: 26.0,
+        maxScarecrows: 3,
+        strictSeasonPenalty: true,
+        tip: "CHAMPIONSHIP: Full 20-plot estate! Combine Scarecrows, seasonal crop rotation (Turnip → Corn/Sunflower), and rapid pest defense."
+      }
+    ];
+
   </script>
 </body>
 </html>
