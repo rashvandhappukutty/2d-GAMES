@@ -544,6 +544,214 @@
       }
     ];
 
+    // =========================================================================
+    // 4. CANVAS & RUNTIME STATE
+    // =========================================================================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const wrapper = document.getElementById('canvas-wrapper');
+
+    let width = 960;
+    let height = 560;
+
+    function resizeCanvas() {
+      const rect = wrapper.getBoundingClientRect();
+      width = rect.width;
+      height = rect.height;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      computeArenaLayout();
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    let selectedLevelIndex = 0;
+    let bestScores = [0, 0, 0, 0, 0];
+
+    let gameState = 'MENU'; // 'MENU' | 'PLAYING' | 'PAUSED' | 'WIN' | 'LOSE'
+    let currentLevel = LEVELS[0];
+    let activeTool = 'turnip';
+
+    // Seasonal Clock State
+    let totalElapsed = 0;
+    let currentSeason = 'SPRING'; // 'SPRING' | 'SUMMER'
+    let seasonAnnouncementTimer = 0;
+
+    // Farm Economy & Resources
+    let cropsHarvested = 0;
+    let goldEarned = 0;
+    let waterCharges = 10;
+    let wellWater = 999;
+    let scarecrowsPlaced = 0;
+
+    // Arena Entities
+    let plots = [];
+    let crows = [];
+    let gophers = [];
+    let puddles = [];
+    let particles = [];
+    let floatingTexts = [];
+    let rainDrops = [];
+
+    // Hazard Timers
+    let crowTimer = 6;
+    let weedTimer = 10;
+    let gopherTimer = 8;
+    let stormTimer = 18;
+    let activeRainTimer = 0;
+
+    // Layout Geometry
+    const layout = {
+      well: { x: 0, y: 0, r: 34 },
+      bin: { x: 0, y: 0, w: 68, h: 54 },
+      gridX: 0,
+      gridY: 0,
+      cellW: 84,
+      cellH: 76,
+      gap: 10
+    };
+
+    // Farmer Avatar State
+    const farmer = {
+      x: 200,
+      y: 260,
+      targetX: null,
+      targetY: null,
+      pendingAction: null, // { type: 'plot' | 'well' | 'crow' | 'gopher', ref }
+      speed: 245,
+      facing: 1,
+      walkBob: 0,
+      actionAnim: 0,
+      carryingRipe: null // Visual crop bundle when carrying to bin or auto-shipping
+    };
+
+    const keys = { w: false, a: false, s: false, d: false };
+
+    // =========================================================================
+    // 5. ARENA LAYOUT & LEVEL INITIALIZATION
+    // =========================================================================
+    function computeArenaLayout() {
+      const cols = currentLevel ? currentLevel.cols : 4;
+      const rows = currentLevel ? currentLevel.rows : 3;
+
+      const availW = Math.min(width - 40, 860);
+      const availH = height - 125; // Leave space for top tip & bottom hotbar
+
+      layout.gap = width < 600 ? 6 : 10;
+      const maxCellW = Math.floor((availW - 180 - (cols - 1) * layout.gap) / cols);
+      const maxCellH = Math.floor((availH - 36 - (rows - 1) * layout.gap) / rows);
+      layout.cellW = Math.max(54, Math.min(96, maxCellW));
+      layout.cellH = Math.max(50, Math.min(82, maxCellH));
+
+      const totalGridW = cols * layout.cellW + (cols - 1) * layout.gap;
+      const totalGridH = rows * layout.cellH + (rows - 1) * layout.gap;
+
+      layout.gridX = Math.floor(width * 0.5 - totalGridW * 0.5);
+      layout.gridY = Math.floor(height * 0.48 - totalGridH * 0.5 + 8);
+
+      // Well on left side of field, Shipping Crate on right side
+      layout.well.x = Math.max(46, layout.gridX - 58);
+      layout.well.y = layout.gridY + totalGridH * 0.35;
+
+      layout.bin.x = Math.min(width - 86, layout.gridX + totalGridW + 22);
+      layout.bin.y = layout.gridY + totalGridH * 0.65 - 26;
+
+      // Update plot pixel rectangles if plots exist
+      for (const p of plots) {
+        p.x = layout.gridX + p.col * (layout.cellW + layout.gap);
+        p.y = layout.gridY + p.row * (layout.cellH + layout.gap);
+        p.w = layout.cellW;
+        p.h = layout.cellH;
+      }
+    }
+
+    function loadLevel(index) {
+      selectedLevelIndex = index;
+      currentLevel = LEVELS[index];
+
+      totalElapsed = 0;
+      currentSeason = 'SPRING';
+      seasonAnnouncementTimer = 2.4;
+
+      cropsHarvested = 0;
+      goldEarned = 0;
+      waterCharges = currentLevel.canMax;
+      wellWater = currentLevel.wellMax;
+      scarecrowsPlaced = 0;
+      activeTool = 'turnip';
+
+      crows = [];
+      gophers = [];
+      puddles = [];
+      particles = [];
+      floatingTexts = [];
+      rainDrops = [];
+
+      crowTimer = currentLevel.crowInterval > 0 ? 6.5 : 9999;
+      weedTimer = currentLevel.weedInterval > 0 ? 11.0 : 9999;
+      gopherTimer = currentLevel.gopherInterval > 0 ? 9.0 : 9999;
+      stormTimer = currentLevel.stormInterval > 0 ? 16.0 : 9999;
+      activeRainTimer = 0;
+
+      // Build Soil Plot Grid
+      plots = [];
+      for (let r = 0; r < currentLevel.rows; r++) {
+        for (let c = 0; c < currentLevel.cols; c++) {
+          plots.push({
+            id: `${r}_${c}`,
+            row: r,
+            col: c,
+            x: 0,
+            y: 0,
+            w: 80,
+            h: 72,
+            crop: null,        // null or crop id ('turnip' | 'corn' | 'sunflower')
+            growth: 0,         // 0..100
+            moisture: 0.35,    // 0..1 (starts slightly damp)
+            wilt: 0,           // 0..1 (accumulates if crop dries out completely)
+            hasWeed: false,
+            hasScarecrow: false,
+            plantedSeason: 'SPRING'
+          });
+        }
+      }
+
+      computeArenaLayout();
+
+      // Place Farmer near Well/Field
+      farmer.x = layout.gridX - 18;
+      farmer.y = layout.gridY + layout.cellH;
+      farmer.targetX = null;
+      farmer.targetY = null;
+      farmer.pendingAction = null;
+      farmer.actionAnim = 0;
+
+      // Pre-plant 2 starter Turnips in Level 1 so the player sees growth immediately
+      if (currentLevel.id === 1) {
+        plots[0].crop = 'turnip';
+        plots[0].growth = 55;
+        plots[0].moisture = 0.85;
+        plots[1].crop = 'turnip';
+        plots[1].growth = 20;
+        plots[1].moisture = 0.25; // Needs water soon!
+      }
+
+      document.getElementById('hud-level-name').textContent =
+        `Level ${currentLevel.id}/5: ${currentLevel.name}`;
+      document.getElementById('btn-pause').textContent = 'PAUSE';
+      renderToolHotbar();
+      updateHUD();
+
+      document.getElementById('modal-start').classList.add('hidden');
+      document.getElementById('modal-win').classList.add('hidden');
+      document.getElementById('modal-lose').classList.add('hidden');
+
+      gameState = 'PLAYING';
+      sfx.init();
+      sfx.playSeasonChange();
+    }
+
   </script>
 </body>
 </html>
