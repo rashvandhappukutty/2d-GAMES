@@ -1646,6 +1646,448 @@
       document.getElementById('icon-sound-off').classList.toggle('hidden', !muted);
     });
 
+    // =========================================================================
+    // 10. 2D FARM WORLD & SPRITE RENDERER
+    // =========================================================================
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function draw() {
+      // 1. Seasonal Meadow Background (Fresh Emerald Spring vs Warm Golden Summer)
+      const isSpring = currentSeason === 'SPRING';
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
+      if (isSpring) {
+        bgGrad.addColorStop(0, '#2d6a4f');
+        bgGrad.addColorStop(1, '#1b4332');
+      } else {
+        bgGrad.addColorStop(0, '#527938');
+        bgGrad.addColorStop(1, '#334e21');
+      }
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, width, height);
+
+      // Decorative grass tufts & wooden pasture fence border
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 6;
+      roundRect(ctx, 12, 42, width - 24, height - 105, 18);
+      ctx.stroke();
+
+      // 2. Top Guidance Banner
+      ctx.save();
+      ctx.fillStyle = 'rgba(28, 25, 23, 0.82)';
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.4)';
+      ctx.lineWidth = 1;
+      const tipW = Math.min(width - 24, 760);
+      roundRect(ctx, width * 0.5 - tipW * 0.5, 8, tipW, 26, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#fef3c7';
+      ctx.font = '600 11px "Inter", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(currentLevel.tip, width * 0.5, 21, tipW - 20);
+      ctx.restore();
+
+      // 3. Muddy Puddles (Storm Hazard)
+      for (const pud of puddles) {
+        ctx.fillStyle = 'rgba(92, 64, 51, 0.72)';
+        ctx.beginPath();
+        ctx.ellipse(pud.x, pud.y, pud.r, pud.r * 0.65, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 4. Stone Well (Left Side)
+      drawStoneWell();
+
+      // 5. Harvest Shipping Barn Crate (Right Side)
+      drawShippingCrate();
+
+      // 6. Soil Plots Grid
+      for (const plot of plots) {
+        drawSoilPlot(plot);
+      }
+
+      // 7. Gopher Mounds
+      for (const g of gophers) {
+        drawGopher(g);
+      }
+
+      // 8. Farmer Character & Walk Destination Ring
+      if (farmer.targetX !== null && farmer.targetY !== null) {
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.65)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(farmer.targetX, farmer.targetY, 10, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      drawFarmer();
+
+      // 9. Hungry Crows (Flying Layer)
+      for (const crow of crows) {
+        drawCrow(crow);
+      }
+
+      // 10. Raindrops & Particles
+      if (activeRainTimer > 0) {
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.55)';
+        ctx.lineWidth = 1.5;
+        for (const rd of rainDrops) {
+          ctx.beginPath();
+          ctx.moveTo(rd.x, rd.y);
+          ctx.lineTo(rd.x - 4, rd.y + 12);
+          ctx.stroke();
+        }
+      }
+
+      for (const p of particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life * 1.5);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 11. Floating Feedback Texts
+      for (const ft of floatingTexts) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, ft.life * 1.3);
+        ctx.font = '700 12px "Fredoka", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#1c1917';
+        ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+      }
+
+      // 12. Season Transition Banner Overlay
+      if (seasonAnnouncementTimer > 0 && gameState === 'PLAYING') {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, seasonAnnouncementTimer);
+        ctx.fillStyle = 'rgba(28, 25, 23, 0.82)';
+        roundRect(ctx, width * 0.5 - 170, height * 0.16, 340, 44, 14);
+        ctx.fill();
+        ctx.strokeStyle = currentSeason === 'SPRING' ? '#34d399' : '#fbbf24';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = currentSeason === 'SPRING' ? '#6ee7b7' : '#fde047';
+        ctx.font = '700 18px "Fredoka", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(
+          currentSeason === 'SPRING'
+            ? '🌱 SEASON 1: SPRING (TURNIPS 2×)'
+            : '☀️ SEASON 2: SUMMER (CORN/SUNFLWR 2×)',
+          width * 0.5,
+          height * 0.16 + 22
+        );
+        ctx.restore();
+      }
+
+      // 13. Paused Overlay
+      if (gameState === 'PAUSED') {
+        ctx.save();
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+        ctx.fillRect(0, 0, width, height);
+        ctx.fillStyle = '#fde047';
+        ctx.font = '700 28px "Fredoka", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('PAUSED — CLICK PAUSE OR PRESS P TO RESUME', width * 0.5, height * 0.5);
+        ctx.restore();
+      }
+    }
+
+    function drawStoneWell() {
+      const { x, y, r } = layout.well;
+      ctx.save();
+      ctx.translate(x, y);
+
+      // Stone rim
+      ctx.fillStyle = '#78716c';
+      ctx.strokeStyle = '#44403c';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner water surface
+      const fillRatio = currentLevel.wellMax > 900 ? 1 : wellWater / currentLevel.wellMax;
+      ctx.fillStyle = fillRatio > 0.15 ? '#0284c7' : '#292524';
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Wooden roof posts
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(-r + 4, -22, 6, 24);
+      ctx.fillRect(r - 10, -22, 6, 24);
+      ctx.fillStyle = '#92400e';
+      roundRect(ctx, -r - 2, -30, r * 2 + 4, 10, 4);
+      ctx.fill();
+
+      ctx.fillStyle = '#bae6fd';
+      ctx.font = '700 10px "Fredoka", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('WELL', 0, r + 13);
+      if (currentLevel.wellMax < 900) {
+        ctx.fillText(`${Math.floor(wellWater)}/${currentLevel.wellMax}`, 0, r + 24);
+      }
+      ctx.restore();
+    }
+
+    function drawShippingCrate() {
+      const { x, y, w, h } = layout.bin;
+      ctx.save();
+      ctx.translate(x, y);
+
+      ctx.fillStyle = '#92400e';
+      ctx.strokeStyle = '#451a03';
+      ctx.lineWidth = 3;
+      roundRect(ctx, 0, 0, w, h, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Crate planks
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(4, h * 0.35);
+      ctx.lineTo(w - 4, h * 0.35);
+      ctx.moveTo(4, h * 0.7);
+      ctx.lineTo(w - 4, h * 0.7);
+      ctx.stroke();
+
+      ctx.fillStyle = '#fde047';
+      ctx.font = '700 10px "Fredoka", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('MARKET', w * 0.5, -8);
+      ctx.fillText(`${goldEarned}G`, w * 0.5, h * 0.55);
+      ctx.restore();
+    }
+
+    function drawSoilPlot(plot) {
+      const { x, y, w, h } = plot;
+      ctx.save();
+
+      // Soil moisture color blend (dry light brown -> rich watered dark earth)
+      ctx.fillStyle = plot.moisture > 0.45 ? '#4a2c18' : plot.moisture > 0.15 ? '#6b4226' : '#8c5a36';
+      ctx.strokeStyle = isProtectedByScarecrow(plot) ? '#22d3ee' : '#3b200e';
+      ctx.lineWidth = isProtectedByScarecrow(plot) ? 2.5 : 2;
+      roundRect(ctx, x, y, w, h, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      // Furrow lines
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.22)';
+      ctx.lineWidth = 2;
+      for (let fy = y + 16; fy < y + h - 10; fy += 14) {
+        ctx.beginPath();
+        ctx.moveTo(x + 10, fy);
+        ctx.lineTo(x + w - 10, fy);
+        ctx.stroke();
+      }
+
+      const cx = x + w * 0.5;
+      const cy = y + h * 0.5;
+
+      // Scarecrow Prop
+      if (plot.hasScarecrow) {
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(cx - 2, cy - 16, 4, 32);
+        ctx.fillRect(cx - 14, cy - 6, 28, 4);
+        // Pumpkin Head
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath();
+        ctx.arc(cx, cy - 15, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fde047';
+        ctx.font = '700 9px "Fredoka", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('GUARD', cx, y + h - 6);
+        ctx.restore();
+        return;
+      }
+
+      // Weeds Overlay
+      if (plot.hasWeed) {
+        ctx.fillStyle = '#65a30d';
+        for (let k = -1; k <= 1; k++) {
+          ctx.beginPath();
+          ctx.moveTo(cx + k * 14, cy + 10);
+          ctx.lineTo(cx + k * 16 - 5, cy - 12);
+          ctx.lineTo(cx + k * 12 + 4, cy + 8);
+          ctx.fill();
+        }
+        ctx.fillStyle = '#ecfccb';
+        ctx.font = '700 10px "Fredoka", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('WEED! (HOE)', cx, y + h - 7);
+        ctx.restore();
+        return;
+      }
+
+      // Crop Sprite & Progress Bar
+      if (plot.crop) {
+        const cropDef = CROPS[plot.crop];
+        const stage = plot.growth / 100;
+        const isRipe = plot.growth >= 100;
+
+        // Leaves
+        ctx.fillStyle = plot.wilt > 0.45 ? '#a16207' : cropDef.leafColor;
+        const leafRadius = 7 + stage * 13;
+        ctx.beginPath();
+        ctx.ellipse(cx - 6, cy + 2, leafRadius * 0.7, leafRadius * 0.45, -0.4, 0, Math.PI * 2);
+        ctx.ellipse(cx + 6, cy + 2, leafRadius * 0.7, leafRadius * 0.45, 0.4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Crop Fruit / Head when > 35% grown
+        if (stage > 0.35) {
+          ctx.fillStyle = cropDef.color;
+          ctx.beginPath();
+          ctx.arc(cx, cy - 4, 5 + stage * 8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Ripe Sparkle Halo & Badge
+        if (isRipe) {
+          const pulse = 0.65 + 0.35 * Math.sin(performance.now() * 0.008);
+          ctx.strokeStyle = `rgba(253, 224, 71, ${pulse})`;
+          ctx.lineWidth = 3;
+          roundRect(ctx, x + 2, y + 2, w - 4, h - 4, 9);
+          ctx.stroke();
+
+          ctx.fillStyle = '#fde047';
+          ctx.font = '700 10px "Fredoka", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('RIPE!', cx, y + 13);
+        } else {
+          // Growth mini bar
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+          ctx.fillRect(x + 10, y + h - 10, w - 20, 5);
+          ctx.fillStyle = '#4ade80';
+          ctx.fillRect(x + 10, y + h - 10, (w - 20) * stage, 5);
+
+          // Thirsty Droplet Alert
+          if (plot.moisture < 0.25) {
+            ctx.fillStyle = '#38bdf8';
+            ctx.font = '700 11px "Fredoka", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('💧', x + w - 13, y + 15);
+          }
+        }
+      }
+
+      ctx.restore();
+    }
+
+    function drawFarmer() {
+      const bob = Math.sin(farmer.walkBob) * 3;
+      ctx.save();
+      ctx.translate(farmer.x, farmer.y + bob);
+
+      // Shadow
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+      ctx.beginPath();
+      ctx.ellipse(0, 14 - bob, 13, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Overalls Body
+      ctx.fillStyle = '#2563eb';
+      roundRect(ctx, -10, -6, 20, 20, 6);
+      ctx.fill();
+
+      // Head
+      ctx.fillStyle = '#fed7aa';
+      ctx.beginPath();
+      ctx.arc(0, -13, 9, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Straw Sun Hat
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.ellipse(0, -18, 15, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      roundRect(ctx, -8, -24, 16, 7, 3);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function drawCrow(crow) {
+      ctx.save();
+      ctx.translate(crow.x, crow.y);
+      const flap = Math.sin(crow.wingPhase) * 9;
+
+      // Body
+      ctx.fillStyle = '#18181b';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 11, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Wings
+      ctx.strokeStyle = '#27272a';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(-4, -2);
+      ctx.lineTo(-14, -10 + flap);
+      ctx.moveTo(4, -2);
+      ctx.lineTo(14, -10 + flap);
+      ctx.stroke();
+
+      // Yellow Beak
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.moveTo(10, -2);
+      ctx.lineTo(16, 1);
+      ctx.lineTo(10, 3);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function drawGopher(g) {
+      ctx.save();
+      ctx.translate(g.x, g.y);
+
+      // Dirt mound
+      ctx.fillStyle = '#78350f';
+      ctx.beginPath();
+      ctx.ellipse(0, 8, 16, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (!g.retreating) {
+        // Brown Gopher Head
+        ctx.fillStyle = '#a16207';
+        roundRect(ctx, -9, -10, 18, 18, 8);
+        ctx.fill();
+
+        // Buck Teeth & Eyes
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-3, 2, 3, 4);
+        ctx.fillRect(1, 2, 3, 4);
+        ctx.fillStyle = '#09090b';
+        ctx.beginPath();
+        ctx.arc(-4, -3, 2, 0, Math.PI * 2);
+        ctx.arc(4, -3, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
   </script>
 </body>
 </html>
