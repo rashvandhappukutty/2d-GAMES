@@ -752,6 +752,217 @@
       sfx.playSeasonChange();
     }
 
+    // =========================================================================
+    // 6. SMART CONTEXTUAL INTERACTION & FARMER ACTIONS
+    // =========================================================================
+    function spawnFloatingText(x, y, text, color = '#fde047') {
+      floatingTexts.push({ x, y, text, color, life: 1.15 });
+    }
+
+    function spawnParticles(x, y, color, count = 6) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 25 + Math.random() * 55;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 20,
+          r: 3 + Math.random() * 3.5,
+          color,
+          life: 0.45 + Math.random() * 0.25
+        });
+      }
+    }
+
+    function refillWaterCan() {
+      if (waterCharges >= currentLevel.canMax) {
+        spawnFloatingText(layout.well.x, layout.well.y - 28, 'CAN FULL!', '#7dd3fc');
+        return;
+      }
+      if (wellWater < 1) {
+        spawnFloatingText(layout.well.x, layout.well.y - 28, 'WELL RECHARGING...', '#fb7185');
+        return;
+      }
+      const needed = currentLevel.canMax - waterCharges;
+      const drawn = Math.min(needed, Math.floor(wellWater));
+      if (drawn <= 0) return;
+
+      waterCharges += drawn;
+      if (currentLevel.wellMax < 900) {
+        wellWater -= drawn;
+      }
+      farmer.actionAnim = 0.25;
+      sfx.playRefill();
+      spawnParticles(layout.well.x, layout.well.y, '#38bdf8', 8);
+      spawnFloatingText(layout.well.x, layout.well.y - 30, `+${drawn} WATER`, '#38bdf8');
+      updateHUD();
+    }
+
+    /**
+     * Executes the smart or tool-selected action on a specific soil plot.
+     */
+    function interactWithPlot(plot) {
+      const cx = plot.x + plot.w * 0.5;
+      const cy = plot.y + plot.h * 0.5;
+      farmer.actionAnim = 0.24;
+
+      // 1. If plot has a Scarecrow, allow reclaiming it with Hoe tool
+      if (plot.hasScarecrow) {
+        if (activeTool === 'hoe') {
+          plot.hasScarecrow = false;
+          scarecrowsPlaced = Math.max(0, scarecrowsPlaced - 1);
+          sfx.playHoe();
+          spawnFloatingText(cx, cy - 16, 'SCARECROW PICKED UP', '#22d3ee');
+          renderToolHotbar();
+        } else {
+          spawnFloatingText(cx, cy - 16, 'GUARDING CROPS', '#22d3ee');
+        }
+        return;
+      }
+
+      // 2. If plot has Weeds -> clear immediately!
+      if (plot.hasWeed) {
+        plot.hasWeed = false;
+        sfx.playHoe();
+        spawnParticles(cx, cy, '#4ade80', 7);
+        spawnFloatingText(cx, cy - 15, 'WEEDS CLEARED!', '#86efac');
+        return;
+      }
+
+      // 3. If plot has a Ripe Crop (growth >= 100) -> Harvest & Ship!
+      if (plot.crop && plot.growth >= 100) {
+        const cropDef = CROPS[plot.crop];
+        const seasonMatch =
+          plot.plantedSeason === cropDef.idealSeason || currentSeason === cropDef.idealSeason;
+        const multiplier = seasonMatch ? 2.0 : 1.0;
+        const healthPenalty = plot.wilt > 0.35 ? 0.75 : 1.0;
+        const payout = Math.round(cropDef.baseGold * multiplier * healthPenalty);
+
+        cropsHarvested++;
+        goldEarned += payout;
+        plot.crop = null;
+        plot.growth = 0;
+        plot.wilt = 0;
+
+        sfx.playHarvest();
+        spawnParticles(cx, cy, '#facc15', 10);
+        spawnFloatingText(
+          cx,
+          cy - 18,
+          `+${payout}G ${seasonMatch ? '(2× SEASON!)' : ''}`,
+          seasonMatch ? '#fde047' : '#86efac'
+        );
+        updateHUD();
+        checkImmediateWin();
+        return;
+      }
+
+      // 4. If user explicitly selected Scarecrow tool on an empty plot
+      if (activeTool === 'scarecrow') {
+        if (plot.crop) {
+          spawnFloatingText(cx, cy - 15, 'PLACE ON EMPTY PLOT', '#fb7185');
+          return;
+        }
+        if (scarecrowsPlaced >= currentLevel.maxScarecrows) {
+          spawnFloatingText(
+            cx,
+            cy - 15,
+            `MAX ${currentLevel.maxScarecrows} SCARECROWS`,
+            '#fb7185'
+          );
+          return;
+        }
+        plot.hasScarecrow = true;
+        scarecrowsPlaced++;
+        sfx.playPlant();
+        spawnParticles(cx, cy, '#22d3ee', 8);
+        spawnFloatingText(cx, cy - 18, 'SCARECROW PLACED!', '#22d3ee');
+        renderToolHotbar();
+        return;
+      }
+
+      // 5. If user selected Hoe tool on a growing/wilted crop -> clear plot
+      if (activeTool === 'hoe' && plot.crop) {
+        plot.crop = null;
+        plot.growth = 0;
+        plot.wilt = 0;
+        sfx.playHoe();
+        spawnParticles(cx, cy, '#a8a29e', 6);
+        spawnFloatingText(cx, cy - 15, 'PLOT CLEARED', '#d6d3d1');
+        return;
+      }
+
+      // 6. If plot has a growing crop that needs water (or Water tool selected) -> Water it!
+      if (plot.crop && (activeTool === 'water' || plot.moisture < 0.75)) {
+        if (waterCharges <= 0) {
+          sfx.playHoe();
+          spawnFloatingText(cx, cy - 18, 'EMPTY CAN! VISIT WELL', '#fb7185');
+          return;
+        }
+        waterCharges--;
+        plot.moisture = 1.0;
+        plot.wilt = Math.max(0, plot.wilt - 0.35);
+        sfx.playWater();
+        spawnParticles(cx, cy, '#38bdf8', 7);
+        spawnFloatingText(cx, cy - 15, 'WATERED!', '#38bdf8');
+        updateHUD();
+        return;
+      }
+
+      // 7. If plot is empty -> Plant active seed (or default to seasonal seed if Water/Hoe was selected)
+      if (!plot.crop) {
+        let seedId = ['turnip', 'corn', 'sunflower'].includes(activeTool)
+          ? activeTool
+          : currentSeason === 'SPRING'
+          ? 'turnip'
+          : 'corn';
+
+        plot.crop = seedId;
+        plot.growth = 0;
+        plot.wilt = 0;
+        plot.plantedSeason = currentSeason;
+
+        // Auto-water immediately if player has water charges for snappy flow!
+        if (waterCharges > 0 && plot.moisture < 0.45) {
+          waterCharges--;
+          plot.moisture = 0.95;
+          sfx.playWater();
+          spawnFloatingText(cx, cy - 18, `PLANTED & WATERED`, '#6ee7b7');
+        } else {
+          sfx.playPlant();
+          spawnFloatingText(cx, cy - 18, `PLANTED ${CROPS[seedId].name.toUpperCase()}`, '#a7f3d0');
+        }
+        spawnParticles(cx, cy, '#4ade80', 6);
+        updateHUD();
+      }
+    }
+
+    function shooCrow(crow) {
+      if (crow.scared) return;
+      crow.scared = true;
+      crow.vx = (crow.x < width * 0.5 ? -1 : 1) * 290;
+      crow.vy = -210;
+      farmer.actionAnim = 0.25;
+      sfx.playShoo();
+      spawnParticles(crow.x, crow.y, '#fda4af', 6);
+      spawnFloatingText(crow.x, crow.y - 16, 'CROW SHOOED! +15G', '#fde047');
+      goldEarned += 15;
+      updateHUD();
+    }
+
+    function bonkGopher(gopher) {
+      if (gopher.retreating) return;
+      gopher.retreating = true;
+      gopher.timer = 0.35;
+      farmer.actionAnim = 0.25;
+      sfx.playShoo();
+      spawnParticles(gopher.x, gopher.y, '#fcd34d', 7);
+      spawnFloatingText(gopher.x, gopher.y - 18, 'GOPHER BONKED! +20G', '#fde047');
+      goldEarned += 20;
+      updateHUD();
+    }
+
   </script>
 </body>
 </html>
