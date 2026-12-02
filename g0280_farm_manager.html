@@ -1325,6 +1325,119 @@
       spawnFloatingText(pick.p.x + pick.p.w * 0.5, pick.p.y, 'GOPHER MOUND!', '#fbbf24');
     }
 
+    // =========================================================================
+    // 8. WIN / LOSE EVALUATION & HUD UPDATES
+    // =========================================================================
+    function checkImmediateWin() {
+      // Optional early victory if player surpasses 135% of both targets before time runs out
+      if (
+        cropsHarvested >= Math.ceil(currentLevel.targetCrops * 1.4) &&
+        goldEarned >= Math.ceil(currentLevel.targetGold * 1.4)
+      ) {
+        triggerWin();
+      }
+    }
+
+    function evaluateEndOfYear() {
+      if (cropsHarvested >= currentLevel.targetCrops && goldEarned >= currentLevel.targetGold) {
+        triggerWin();
+      } else {
+        triggerLose();
+      }
+    }
+
+    function triggerWin() {
+      gameState = 'WIN';
+      sfx.playWin();
+
+      const timeRemaining = Math.max(0, Math.round(currentLevel.seasonDuration * 2 - totalElapsed));
+      const bonus = timeRemaining * 8 + (cropsHarvested - currentLevel.targetCrops) * 35;
+      const finalScore = goldEarned + Math.max(100, bonus);
+
+      if (finalScore > bestScores[selectedLevelIndex]) {
+        bestScores[selectedLevelIndex] = finalScore;
+      }
+
+      const isFinal = selectedLevelIndex === LEVELS.length - 1;
+      document.getElementById('win-badge').textContent = isFinal
+        ? 'GRAND HARVEST CHAMPION — ALL 5 STAGES CLEARED!'
+        : `STAGE ${currentLevel.id}/5 CLEARED!`;
+      document.getElementById('win-title').textContent = isFinal
+        ? 'MASTER FARM MANAGER!'
+        : `${currentLevel.name.toUpperCase()} COMPLETE!`;
+      document.getElementById('win-crops').textContent =
+        `${cropsHarvested} / ${currentLevel.targetCrops}`;
+      document.getElementById('win-gold').textContent =
+        `${goldEarned} / ${currentLevel.targetGold} G`;
+      document.getElementById('win-bonus').textContent = `+${Math.max(100, bonus)} pts`;
+      document.getElementById('win-score').textContent = finalScore.toLocaleString();
+
+      document.getElementById('btn-next-level').textContent = isFinal
+        ? 'STAGE SELECTOR ►'
+        : `STAGE ${currentLevel.id + 1} ►`;
+
+      document.getElementById('modal-win').classList.remove('hidden');
+    }
+
+    function triggerLose() {
+      gameState = 'LOSE';
+      sfx.playLose();
+
+      const missingCrops = Math.max(0, currentLevel.targetCrops - cropsHarvested);
+      const missingGold = Math.max(0, currentLevel.targetGold - goldEarned);
+      document.getElementById('lose-title').textContent = 'TWO-SEASON QUOTA MISSED';
+      document.getElementById('lose-reason').textContent =
+        `You fell short by ${missingCrops} crop(s) and ${missingGold} Gold. Plant Turnips in Spring and Corn/Sunflowers in Summer for 2× Gold!`;
+      document.getElementById('lose-crops').textContent =
+        `${cropsHarvested} / ${currentLevel.targetCrops}`;
+      document.getElementById('lose-gold').textContent =
+        `${goldEarned} / ${currentLevel.targetGold}`;
+
+      document.getElementById('modal-lose').classList.remove('hidden');
+    }
+
+    function updateHUD() {
+      const totalDuration = currentLevel.seasonDuration * 2;
+      const pct = Math.min(100, (totalElapsed / totalDuration) * 100);
+      const seasonRemain = Math.max(
+        0,
+        Math.ceil(
+          currentSeason === 'SPRING'
+            ? currentLevel.seasonDuration - totalElapsed
+            : totalDuration - totalElapsed
+        )
+      );
+
+      const seasonBadge = document.getElementById('hud-season-badge');
+      if (currentSeason === 'SPRING') {
+        seasonBadge.textContent = '🌱 SPRING (1/2)';
+        seasonBadge.className = 'text-emerald-300 flex items-center gap-1';
+      } else {
+        seasonBadge.textContent = '☀️ SUMMER (2/2)';
+        seasonBadge.className = 'text-amber-300 flex items-center gap-1';
+      }
+
+      document.getElementById('hud-season-time').textContent = `${seasonRemain}s`;
+      document.getElementById('hud-season-bar').style.width = `${pct}%`;
+
+      const harvestEl = document.getElementById('hud-harvest');
+      harvestEl.textContent = `${cropsHarvested} / ${currentLevel.targetCrops}`;
+      harvestEl.className =
+        cropsHarvested >= currentLevel.targetCrops
+          ? 'font-bold text-emerald-300 underline'
+          : 'font-bold text-emerald-400';
+
+      const goldEl = document.getElementById('hud-gold');
+      goldEl.textContent = `${goldEarned} / ${currentLevel.targetGold}`;
+      goldEl.className =
+        goldEarned >= currentLevel.targetGold
+          ? 'font-bold text-amber-200 underline'
+          : 'font-bold text-amber-300';
+
+      document.getElementById('hud-water').textContent =
+        `${waterCharges}/${currentLevel.canMax}`;
+    }
+
   </script>
 </body>
 </html>
