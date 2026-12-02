@@ -1438,6 +1438,214 @@
         `${waterCharges}/${currentLevel.canMax}`;
     }
 
+    // =========================================================================
+    // 9. HOTBAR, STAGE SELECTOR & INPUT BINDINGS
+    // =========================================================================
+    function renderToolHotbar() {
+      const bar = document.getElementById('tool-hotbar');
+      bar.innerHTML = '';
+      TOOLS.forEach(tool => {
+        const isSel = activeTool === tool.id;
+        let extraBadge = '';
+        if (tool.id === 'scarecrow') {
+          extraBadge = ` (${currentLevel.maxScarecrows - scarecrowsPlaced})`;
+        } else if (tool.id === 'water') {
+          extraBadge = ` (${waterCharges})`;
+        }
+
+        const btn = document.createElement('button');
+        btn.className = `px-2.5 py-1.5 rounded-xl font-farm font-bold text-xs border transition flex items-center gap-1.5 cursor-pointer active:scale-95 ${
+          isSel
+            ? 'bg-amber-400 text-stone-950 border-amber-200 shadow-lg scale-105'
+            : `bg-stone-800/95 hover:bg-stone-700 ${tool.color}`
+        }`;
+        btn.innerHTML = `
+          <span class="text-[10px] px-1 rounded ${isSel ? 'bg-stone-950 text-amber-300' : 'bg-stone-950 text-stone-400'}">${tool.key}</span>
+          <span>${tool.icon}</span>
+          <span class="hidden sm:inline">${tool.label}${extraBadge}</span>
+        `;
+        btn.addEventListener('click', () => {
+          activeTool = tool.id;
+          renderToolHotbar();
+        });
+        bar.appendChild(btn);
+      });
+    }
+
+    function renderLevelSelector() {
+      const grid = document.getElementById('level-grid');
+      grid.innerHTML = '';
+      LEVELS.forEach((lvl, idx) => {
+        const isSel = idx === selectedLevelIndex;
+        const btn = document.createElement('button');
+        btn.className = `text-left p-2.5 rounded-2xl border transition flex flex-col justify-between cursor-pointer ${
+          isSel
+            ? 'bg-amber-400/20 border-amber-300 shadow-md'
+            : 'bg-stone-950/85 border-stone-800 hover:border-amber-400/50'
+        }`;
+        btn.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <span class="font-farm font-bold text-xs ${isSel ? 'text-amber-300' : 'text-stone-400'}">STAGE ${lvl.id}</span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-stone-900 text-emerald-300 font-farm">${lvl.targetCrops} Crops</span>
+            </div>
+            <div class="font-farm font-bold text-xs sm:text-sm text-white leading-tight mb-1">${lvl.name}</div>
+            <div class="text-[10px] text-stone-400 leading-tight">${lvl.subtitle}</div>
+          </div>
+          <div class="mt-2 pt-1.5 border-t border-stone-800 flex justify-between items-center text-[10px] font-farm">
+            <span class="text-stone-500">BEST</span>
+            <span class="text-amber-400 font-bold">${bestScores[idx] > 0 ? bestScores[idx] : '—'}</span>
+          </div>
+        `;
+        btn.addEventListener('click', () => {
+          selectedLevelIndex = idx;
+          document.getElementById('btn-play-selected').textContent = `START STAGE ${lvl.id} ►`;
+          renderLevelSelector();
+        });
+        btn.addEventListener('dblclick', () => loadLevel(idx));
+        grid.appendChild(btn);
+      });
+
+      const totalBest = bestScores.reduce((a, b) => a + b, 0);
+      document.getElementById('start-best-score').textContent = totalBest.toLocaleString();
+      document.getElementById('btn-play-selected').textContent = `START STAGE ${selectedLevelIndex + 1} ►`;
+    }
+
+    // Canvas Click-to-Walk & Smart Contextual Action
+    canvas.addEventListener('pointerdown', (e) => {
+      if (gameState !== 'PLAYING') return;
+      const rect = canvas.getBoundingClientRect();
+      const cx = e.clientX - rect.left;
+      const cy = e.clientY - rect.top;
+
+      // 1. Check if user clicked a Crow
+      for (const crow of crows) {
+        if (!crow.scared && Math.hypot(cx - crow.x, cy - crow.y) < 34) {
+          shooCrow(crow);
+          return;
+        }
+      }
+
+      // 2. Check if user clicked a Gopher
+      for (const g of gophers) {
+        if (!g.retreating && Math.hypot(cx - g.x, cy - g.y) < 34) {
+          farmer.targetX = g.x;
+          farmer.targetY = g.y + 12;
+          farmer.pendingAction = { type: 'gopher', ref: g };
+          return;
+        }
+      }
+
+      // 3. Check if user clicked the Stone Well
+      if (Math.hypot(cx - layout.well.x, cy - layout.well.y) < layout.well.r + 16) {
+        farmer.targetX = layout.well.x + 28;
+        farmer.targetY = layout.well.y + 10;
+        farmer.pendingAction = { type: 'well' };
+        return;
+      }
+
+      // 4. Check if user clicked a Soil Plot
+      for (const plot of plots) {
+        if (cx >= plot.x && cx <= plot.x + plot.w && cy >= plot.y && cy <= plot.y + plot.h) {
+          farmer.targetX = plot.x + plot.w * 0.5;
+          farmer.targetY = plot.y + plot.h * 0.55;
+          farmer.pendingAction = { type: 'plot', ref: plot };
+          return;
+        }
+      }
+
+      // 5. Otherwise walk directly to clicked spot
+      farmer.targetX = cx;
+      farmer.targetY = cy;
+      farmer.pendingAction = null;
+    });
+
+    // Keyboard Controls
+    window.addEventListener('keydown', (e) => {
+      if (['KeyW', 'ArrowUp'].includes(e.code)) keys.w = true;
+      if (['KeyS', 'ArrowDown'].includes(e.code)) keys.s = true;
+      if (['KeyA', 'ArrowLeft'].includes(e.code)) keys.a = true;
+      if (['KeyD', 'ArrowRight'].includes(e.code)) keys.d = true;
+
+      if (e.key >= '1' && e.key <= '6') {
+        const tool = TOOLS[parseInt(e.key, 10) - 1];
+        if (tool) {
+          activeTool = tool.id;
+          renderToolHotbar();
+        }
+      } else if (e.code === 'Space' && gameState === 'PLAYING') {
+        e.preventDefault();
+        // Act on nearest plot or well
+        if (Math.hypot(farmer.x - layout.well.x, farmer.y - layout.well.y) < 62) {
+          refillWaterCan();
+          return;
+        }
+        let nearest = null;
+        let minD = 75;
+        for (const p of plots) {
+          const d = Math.hypot(farmer.x - (p.x + p.w * 0.5), farmer.y - (p.y + p.h * 0.5));
+          if (d < minD) {
+            minD = d;
+            nearest = p;
+          }
+        }
+        if (nearest) interactWithPlot(nearest);
+      } else if (e.code === 'KeyP') {
+        document.getElementById('btn-pause').click();
+      } else if (e.code === 'KeyR' && gameState !== 'MENU') {
+        loadLevel(selectedLevelIndex);
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (['KeyW', 'ArrowUp'].includes(e.code)) keys.w = false;
+      if (['KeyS', 'ArrowDown'].includes(e.code)) keys.s = false;
+      if (['KeyA', 'ArrowLeft'].includes(e.code)) keys.a = false;
+      if (['KeyD', 'ArrowRight'].includes(e.code)) keys.d = false;
+    });
+
+    // Button Events
+    document.getElementById('btn-play-selected').addEventListener('click', () => loadLevel(selectedLevelIndex));
+    document.getElementById('btn-restart').addEventListener('click', () => loadLevel(selectedLevelIndex));
+    document.getElementById('btn-win-replay').addEventListener('click', () => loadLevel(selectedLevelIndex));
+    document.getElementById('btn-lose-retry').addEventListener('click', () => loadLevel(selectedLevelIndex));
+
+    document.getElementById('btn-next-level').addEventListener('click', () => {
+      if (selectedLevelIndex < LEVELS.length - 1) {
+        loadLevel(selectedLevelIndex + 1);
+      } else {
+        document.getElementById('btn-stages').click();
+      }
+    });
+
+    document.getElementById('btn-stages').addEventListener('click', () => {
+      gameState = 'MENU';
+      renderLevelSelector();
+      document.getElementById('modal-win').classList.add('hidden');
+      document.getElementById('modal-lose').classList.add('hidden');
+      document.getElementById('modal-start').classList.remove('hidden');
+    });
+
+    document.getElementById('btn-lose-stages').addEventListener('click', () => {
+      document.getElementById('btn-stages').click();
+    });
+
+    document.getElementById('btn-pause').addEventListener('click', () => {
+      if (gameState === 'PLAYING') {
+        gameState = 'PAUSED';
+        document.getElementById('btn-pause').textContent = 'RESUME';
+      } else if (gameState === 'PAUSED') {
+        gameState = 'PLAYING';
+        document.getElementById('btn-pause').textContent = 'PAUSE';
+      }
+    });
+
+    document.getElementById('btn-mute').addEventListener('click', () => {
+      const muted = sfx.toggleMute();
+      document.getElementById('icon-sound-on').classList.toggle('hidden', muted);
+      document.getElementById('icon-sound-off').classList.toggle('hidden', !muted);
+    });
+
   </script>
 </body>
 </html>
