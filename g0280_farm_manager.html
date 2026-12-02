@@ -266,5 +266,120 @@
       </div>
     </div>
   </main>
+
+  <script>
+    /**
+     * G0280: FARM MANAGER
+     * Single-Screen 2D HTML5 Canvas Two-Season Farming & Hazard Simulation
+     *
+     * Core Systems:
+     * 1. Two-Season Time Loop (Season 1: Spring -> Season 2: Summer) with dynamic sky/lighting palette
+     *    and seasonal crop affinity multipliers (2x gold & faster growth in matching season).
+     * 2. Soil Grid Simulation (Moisture evaporation, growth stages 0..100%, wilting on dry soil, weeds).
+     * 3. Interactive Farmer Character with both direct WASD/Arrow movement AND click-to-walk/act AI.
+     * 4. Competing Farm Hazards:
+     *    - Hungry Crows: Fly in from borders, lock onto growing/ripe crops, peck progress unless shooed
+     *      or repelled by a Scarecrow radius.
+     *    - Spreading Weeds/Blight: Spawn on neglected plots and spread to orthogonal neighbors unless hoed.
+     *    - Heatwave Evaporation & Well Regeneration: Season 2 dries plots faster; Well refills slowly.
+     *    - Burrowing Gophers & Flash Storms: Pop up to damage plots; storms water fields but spawn puddles & weeds.
+     * 5. Procedural Web Audio API Sound Effects.
+     */
+
+    // =========================================================================
+    // 1. PROCEDURAL WEB AUDIO ENGINE
+    // =========================================================================
+    class FarmAudio {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+
+      init() {
+        if (this.ctx) return;
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+        } catch (e) {
+          console.warn('Web Audio unavailable:', e);
+        }
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+      }
+
+      playTone(freq, type, duration, vol = 0.14, slideFreq = null, delay = 0) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideFreq) {
+          osc.frequency.exponentialRampToValueAtTime(slideFreq, now + duration);
+        }
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      }
+
+      playPlant() {
+        this.playTone(320, 'sine', 0.09, 0.16, 480, 0);
+      }
+
+      playWater() {
+        this.playTone(440, 'triangle', 0.11, 0.14, 290, 0);
+        this.playTone(580, 'sine', 0.12, 0.12, 360, 0.05);
+      }
+
+      playRefill() {
+        this.playTone(280, 'sine', 0.12, 0.15, 520, 0);
+        this.playTone(420, 'sine', 0.14, 0.15, 680, 0.08);
+      }
+
+      playHarvest() {
+        this.playTone(523.25, 'triangle', 0.12, 0.18, null, 0);
+        this.playTone(659.25, 'triangle', 0.12, 0.18, null, 0.06);
+        this.playTone(783.99, 'triangle', 0.20, 0.18, null, 0.12);
+      }
+
+      playHoe() {
+        this.playTone(180, 'square', 0.09, 0.15, 95, 0);
+      }
+
+      playShoo() {
+        this.playTone(620, 'sawtooth', 0.12, 0.14, 380, 0);
+        this.playTone(540, 'sawtooth', 0.12, 0.14, 310, 0.08);
+      }
+
+      playSeasonChange() {
+        const notes = [440, 554.37, 659.25, 880];
+        notes.forEach((n, i) => this.playTone(n, 'triangle', 0.24, 0.14, null, i * 0.09));
+      }
+
+      playWin() {
+        const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+        notes.forEach((n, i) => this.playTone(n, 'triangle', 0.26, 0.17, null, i * 0.09));
+      }
+
+      playLose() {
+        const notes = [330, 293.66, 261.63, 220];
+        notes.forEach((n, i) => this.playTone(n, 'sawtooth', 0.28, 0.14, null, i * 0.12));
+      }
+    }
+
+    const sfx = new FarmAudio();
+
+  </script>
 </body>
 </html>
