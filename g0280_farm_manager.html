@@ -108,5 +108,77 @@
       </button>
     </div>
   </header>
+
+  <!-- MAIN CANVAS VIEWPORT -->
+  <main id="canvas-wrapper" class="relative flex-1 w-full overflow-hidden bg-emerald-950">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- BOTTOM TOOL HOTBAR (Keyboard 1-6 or Tap/Click) -->
+    <div id="tool-hotbar-wrap" class="pointer-events-none absolute inset-x-0 bottom-2.5 px-2 flex justify-center z-10">
+      <div id="tool-hotbar" class="pointer-events-auto flex flex-wrap justify-center gap-1.5 sm:gap-2 bg-stone-900/90 border border-amber-500/40 px-2.5 py-2 rounded-2xl backdrop-blur-md shadow-2xl">
+        <!-- Tool buttons generated via JS -->
+      </div>
+    </div>
+
+    <!-- MODAL OVERLAY: START BRIEFING & 5-STAGE SELECTOR -->
+    <div id="modal-start" class="absolute inset-0 bg-stone-950/85 backdrop-blur-md flex items-center justify-center p-4 z-30">
+      <div class="bg-stone-900 border-2 border-amber-400/60 rounded-3xl max-w-2xl w-full p-5 sm:p-7 shadow-2xl max-h-[92vh] overflow-y-auto">
+        <div class="flex items-center justify-between gap-3 mb-3">
+          <div>
+            <span class="inline-block bg-amber-400/20 border border-amber-400/40 text-amber-300 font-farm text-xs font-bold px-2.5 py-0.5 rounded-full mb-1">
+              SIMULATION • TWO-SEASON CYCLE • 5 STAGES
+            </span>
+            <h2 class="font-farm text-2xl sm:text-4xl font-bold text-amber-300 tracking-wide">
+              G0280: FARM MANAGER
+            </h2>
+          </div>
+          <div class="hidden sm:flex flex-col items-end text-right text-xs text-stone-400 font-farm">
+            <span>DIFFICULTY: <strong class="text-rose-400">HARD</strong></span>
+            <span>CAREER SCORE: <strong id="start-best-score" class="text-emerald-400">0</strong></span>
+          </div>
+        </div>
+
+        <p class="text-stone-300 text-xs sm:text-sm leading-relaxed mb-4">
+          Cultivate, irrigate, and harvest high-value crops across <strong class="text-emerald-300">Season 1 (Spring)</strong> and <strong class="text-amber-300">Season 2 (Summer)</strong> before the seasonal clock expires! Match crops to their ideal season for <strong class="text-amber-300">2× Gold & Yield</strong>, refill at the Stone Well, and defend your fields against crows, spreading weeds, heatwaves, and gophers.
+        </p>
+
+        <!-- Crop & Controls Reference -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-5 text-xs">
+          <div class="bg-stone-950/85 border border-stone-800 rounded-2xl p-3">
+            <div class="font-farm font-bold text-emerald-300 mb-1">SMART CLICK + WASD</div>
+            <p class="text-stone-300 leading-snug"><strong class="text-white">Click any plot</strong> to walk there & act automatically (waters dry crops, harvests ripe crops, clears weeds, or plants your active seed).</p>
+          </div>
+          <div class="bg-stone-950/85 border border-stone-800 rounded-2xl p-3">
+            <div class="font-farm font-bold text-amber-300 mb-1">SEASONAL CROPS</div>
+            <p class="text-stone-300 leading-snug"><strong class="text-emerald-300">Turnip:</strong> Fast Spring crop.<br><strong class="text-amber-300">Corn:</strong> Thrives in Summer.<br><strong class="text-yellow-300">Sunflower:</strong> High value, thirsty!</p>
+          </div>
+          <div class="bg-stone-950/85 border border-stone-800 rounded-2xl p-3">
+            <div class="font-farm font-bold text-rose-400 mb-1">HAZARD DEFENSE</div>
+            <p class="text-stone-300 leading-snug">Click or walk near <strong class="text-rose-300">Crows</strong> & <strong class="text-amber-300">Gophers</strong> to shoo them, or place <strong class="text-cyan-300">Scarecrows</strong> (Tool 6) to guard nearby plots!</p>
+          </div>
+        </div>
+
+        <!-- 5 Level Cards -->
+        <div class="mb-5">
+          <div class="flex justify-between items-center mb-2">
+            <h3 class="font-farm font-bold text-sm text-amber-300 uppercase tracking-wider">Select Farm Stage (All 5 Playable)</h3>
+            <span class="text-[11px] text-stone-400">Click any stage to start</span>
+          </div>
+          <div id="level-grid" class="grid grid-cols-1 sm:grid-cols-5 gap-2">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 border-t border-stone-800">
+          <div class="text-xs text-stone-400">
+            Keys <strong class="text-stone-200">1–6</strong> switch tools • <strong class="text-stone-200">WASD / Arrows</strong> move • <strong class="text-stone-200">Space</strong> acts
+          </div>
+          <button id="btn-play-selected" class="w-full sm:w-auto px-7 py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-lime-400 hover:from-emerald-300 hover:to-lime-300 active:scale-95 text-stone-950 font-farm font-bold text-base tracking-wide shadow-lg transition cursor-pointer">
+            START STAGE 1 ►
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
 </body>
 </html>
