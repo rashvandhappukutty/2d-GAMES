@@ -179,6 +179,92 @@
         </div>
       </div>
     </div>
+
+    <!-- MODAL OVERLAY: STAGE WIN -->
+    <div id="modal-win" class="hidden absolute inset-0 bg-stone-950/85 backdrop-blur-md flex items-center justify-center p-4 z-30">
+      <div class="bg-stone-900 border-2 border-emerald-400/60 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl">
+        <div class="w-16 h-16 mx-auto mb-3 rounded-2xl bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center text-3xl">
+          🌾
+        </div>
+        <span id="win-badge" class="inline-block bg-emerald-500/20 text-emerald-300 font-farm text-xs font-bold px-3 py-0.5 rounded-full mb-1">
+          STAGE 1 CLEARED!
+        </span>
+        <h2 id="win-title" class="font-farm text-2xl sm:text-3xl font-bold text-white mb-2">
+          BOUNTIFUL HARVEST!
+        </h2>
+        <p id="win-subtitle" class="text-stone-300 text-xs sm:text-sm mb-5">
+          Both seasons completed with full barns and thriving soil!
+        </p>
+
+        <div class="bg-stone-950/90 border border-stone-800 rounded-2xl p-4 mb-5 space-y-2 text-sm font-farm">
+          <div class="flex justify-between">
+            <span class="text-stone-400">CROPS HARVESTED:</span>
+            <span id="win-crops" class="text-emerald-400 font-bold">12 / 8</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-stone-400">HARVEST GOLD EARNED:</span>
+            <span id="win-gold" class="text-amber-300 font-bold">540 G</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-stone-400">SEASONAL & HEALTH BONUS:</span>
+            <span id="win-bonus" class="text-cyan-300 font-bold">+320 pts</span>
+          </div>
+          <div class="h-px bg-stone-800 my-1"></div>
+          <div class="flex justify-between text-base">
+            <span class="text-amber-300 font-bold">TOTAL STAGE SCORE:</span>
+            <span id="win-score" class="text-amber-400 font-bold">860</span>
+          </div>
+        </div>
+
+        <div class="flex gap-2.5">
+          <button id="btn-win-replay" class="flex-1 py-3 rounded-2xl bg-stone-800 hover:bg-stone-700 active:scale-95 text-amber-200 font-farm font-bold text-sm transition cursor-pointer">
+            REPLAY
+          </button>
+          <button id="btn-next-level" class="flex-[2] py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-400 hover:from-emerald-300 hover:to-teal-300 active:scale-95 text-stone-950 font-farm font-bold text-sm sm:text-base shadow-lg transition cursor-pointer">
+            NEXT STAGE ►
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL OVERLAY: STAGE LOSE -->
+    <div id="modal-lose" class="hidden absolute inset-0 bg-stone-950/85 backdrop-blur-md flex items-center justify-center p-4 z-30">
+      <div class="bg-stone-900 border-2 border-rose-500/60 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl">
+        <div class="w-16 h-16 mx-auto mb-3 rounded-2xl bg-rose-500/20 border border-rose-400/50 flex items-center justify-center text-3xl">
+          🥀
+        </div>
+        <span class="inline-block bg-rose-500/20 text-rose-300 font-farm text-xs font-bold px-3 py-0.5 rounded-full mb-1">
+          SEASON ENDED
+        </span>
+        <h2 id="lose-title" class="font-farm text-2xl sm:text-3xl font-bold text-white mb-2">
+          QUOTA MISSED!
+        </h2>
+        <p id="lose-reason" class="text-stone-300 text-xs sm:text-sm mb-5">
+          Winter frost arrived before your farm reached its harvest and gold targets. Keep soil watered and plant in-season crops for 2× gold!
+        </p>
+
+        <div class="bg-stone-950/90 border border-stone-800 rounded-2xl p-3.5 mb-5 flex justify-around text-xs font-farm">
+          <div>
+            <span class="text-stone-400 block">CROPS HARVESTED</span>
+            <span id="lose-crops" class="text-emerald-300 font-bold text-base">5 / 8</span>
+          </div>
+          <div class="w-px bg-stone-800"></div>
+          <div>
+            <span class="text-stone-400 block">GOLD EARNED</span>
+            <span id="lose-gold" class="text-amber-300 font-bold text-base">210 / 350</span>
+          </div>
+        </div>
+
+        <div class="flex gap-2.5">
+          <button id="btn-lose-stages" class="flex-1 py-3 rounded-2xl bg-stone-800 hover:bg-stone-700 active:scale-95 text-stone-200 font-farm font-bold text-sm transition cursor-pointer">
+            STAGES
+          </button>
+          <button id="btn-lose-retry" class="flex-[2] py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 active:scale-95 text-stone-950 font-farm font-bold text-sm sm:text-base shadow-lg transition cursor-pointer">
+            TRY AGAIN ↻
+          </button>
+        </div>
+      </div>
+    </div>
   </main>
 </body>
 </html>
