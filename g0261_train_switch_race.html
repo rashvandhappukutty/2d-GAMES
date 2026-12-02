@@ -1,0 +1,1574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>G0261: Train Switch Race</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #0f172a;
+      color: #f8fafc;
+      font-family: 'Inter', sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+      display: flex;
+      flex-direction: column;
+    }
+    .font-rail {
+      font-family: 'Chakra Petch', sans-serif;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 select-none">
+
+  <!-- TOP HUD BAR -->
+  <header class="w-full bg-slate-900/95 border-b border-amber-500/30 px-3 py-2 sm:px-5 sm:py-2.5 flex flex-wrap items-center justify-between gap-2 z-20 shadow-lg shrink-0">
+    <!-- Brand & Stage Info -->
+    <div class="flex items-center gap-2.5">
+      <div class="bg-amber-400 text-slate-950 font-rail font-bold px-2.5 py-1 rounded-lg text-xs sm:text-sm tracking-wider shadow">
+        G0261
+      </div>
+      <div>
+        <h1 class="font-rail font-bold text-sm sm:text-lg leading-tight text-amber-300 tracking-wide">
+          TRAIN SWITCH RACE
+        </h1>
+        <p id="hud-level-name" class="text-[11px] sm:text-xs text-slate-300 font-medium">
+          Level 1/5: Valley Yard
+        </p>
+      </div>
+    </div>
+
+    <!-- Center Telemetry: Race Progress, Switches, Timer, Score -->
+    <div class="flex items-center gap-2.5 sm:gap-4 flex-1 justify-center max-w-2xl">
+      <!-- Dual Progress Bar (Player vs Rival) -->
+      <div class="flex flex-col min-w-[140px] sm:min-w-[195px] bg-slate-950/90 border border-slate-700/70 rounded-xl px-2.5 py-1.5">
+        <div class="flex justify-between items-center text-[10px] sm:text-xs font-rail font-bold mb-1">
+          <span class="text-sky-400">YOU <span id="hud-you-pct">0%</span></span>
+          <span class="text-rose-400">RIVAL <span id="hud-rival-pct">0%</span></span>
+        </div>
+        <div class="relative w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+          <div id="hud-rival-bar" class="absolute top-0 left-0 h-full bg-rose-500/60 transition-all duration-100" style="width: 0%;"></div>
+          <div id="hud-you-bar" class="absolute top-0 left-0 h-full bg-gradient-to-r from-sky-500 to-cyan-300 transition-all duration-100" style="width: 0%;"></div>
+        </div>
+      </div>
+
+      <!-- Switches & Timer & Score -->
+      <div class="flex items-center gap-2 sm:gap-3 bg-slate-950/90 border border-slate-700/70 rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-rail">
+        <div class="text-center">
+          <span class="text-slate-400 text-[10px] block leading-none">SWITCHES</span>
+          <span id="hud-switches" class="font-bold text-amber-300">0</span>
+        </div>
+        <div class="h-6 w-px bg-slate-800"></div>
+        <div class="text-center">
+          <span class="text-slate-400 text-[10px] block leading-none">TIME</span>
+          <span id="hud-timer" class="font-bold text-slate-100">00.0s</span>
+        </div>
+        <div class="h-6 w-px bg-slate-800"></div>
+        <div class="text-center">
+          <span class="text-slate-400 text-[10px] block leading-none">SCORE</span>
+          <span id="hud-score" class="font-bold text-emerald-400">0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Action Controls -->
+    <div class="flex items-center gap-1.5 sm:gap-2">
+      <button id="btn-boost" title="Hold or Press Spacebar for Express Boost" class="px-2.5 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 active:scale-95 text-slate-950 text-xs font-rail font-bold transition flex items-center gap-1 shadow cursor-pointer">
+        <span>⚡ BOOST</span>
+      </button>
+      <button id="btn-pause" title="Pause / Plan Switches (P)" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-600 text-amber-200 text-xs font-rail font-bold transition cursor-pointer">
+        PAUSE
+      </button>
+      <button id="btn-stages" title="Select Stage" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-600 text-slate-200 text-xs font-rail font-bold transition cursor-pointer">
+        STAGES
+      </button>
+      <button id="btn-mute" title="Toggle Audio" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-600 text-amber-300 transition cursor-pointer">
+        <svg id="icon-sound-on" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/></svg>
+        <svg id="icon-sound-off" class="w-4 h-4 hidden text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/></svg>
+      </button>
+      <button id="btn-restart" title="Restart Stage (R)" class="px-2.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 active:scale-95 text-slate-950 text-xs font-rail font-bold transition flex items-center gap-1 shadow cursor-pointer">
+        <span>↻ RESTART</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN CANVAS VIEWPORT -->
+  <main id="canvas-wrapper" class="relative flex-1 w-full overflow-hidden bg-emerald-950">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- BOTTOM QUICK-SWITCH BAR FOR MOBILE & KEYBOARD ACCESS -->
+    <div id="switch-quickbar" class="pointer-events-none absolute inset-x-0 bottom-3 px-3 flex justify-center z-10">
+      <div id="switch-buttons-container" class="pointer-events-auto flex flex-wrap justify-center gap-2 bg-slate-900/85 border border-amber-500/40 px-3 py-2 rounded-2xl backdrop-blur-md shadow-xl">
+        <!-- Populated dynamically with Switch 1..N buttons -->
+      </div>
+    </div>
+
+    <!-- MODAL OVERLAY: START / LEVEL SELECTOR -->
+    <div id="modal-start" class="absolute inset-0 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 z-30">
+      <div class="bg-slate-900 border-2 border-amber-400/60 rounded-3xl max-w-2xl w-full p-5 sm:p-7 shadow-2xl max-h-[92vh] overflow-y-auto">
+        <div class="flex items-center justify-between gap-3 mb-3">
+          <div>
+            <span class="inline-block bg-amber-400/20 border border-amber-400/40 text-amber-300 font-rail text-xs font-bold px-2.5 py-0.5 rounded-full mb-1">
+              RACING / VEHICLE • TRACK PUZZLE • 5 STAGES
+            </span>
+            <h2 class="font-rail text-2xl sm:text-4xl font-bold text-amber-300 tracking-wide">
+              G0261: TRAIN SWITCH RACE
+            </h2>
+          </div>
+          <div class="hidden sm:flex flex-col items-end text-right text-xs text-slate-400 font-rail">
+            <span>DIFFICULTY: <strong class="text-emerald-400">EASY → TACTICAL</strong></span>
+            <span>TOTAL SCORE: <strong id="start-best-score" class="text-amber-300">0</strong></span>
+          </div>
+        </div>
+
+        <p class="text-slate-300 text-xs sm:text-sm leading-relaxed mb-4">
+          Control the railway switch junctions to guide your <strong class="text-sky-400">Blue Express</strong> from the West Depot to the <strong class="text-amber-300">Checkered Finish Station</strong> ahead of the <strong class="text-rose-400">Red Rival Loco</strong>—without hitting dead-end buffers or patrolling yard blockers!
+        </p>
+
+        <!-- How to Play Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-5 text-xs">
+          <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3">
+            <div class="font-rail font-bold text-amber-300 mb-1">1. FLIP SWITCHES</div>
+            <p class="text-slate-300 leading-snug">Click any numbered <strong class="text-white">Switch Junction</strong> on the track (or press keys <strong class="text-amber-300">1–7</strong>) to divert rails.</p>
+          </div>
+          <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3">
+            <div class="font-rail font-bold text-sky-400 mb-1">2. OUTSMART RIVAL</div>
+            <p class="text-slate-300 leading-snug">Shared junctions affect <strong class="text-rose-400">both trains</strong>! Route yourself onto the express main line and divert the rival onto loops.</p>
+          </div>
+          <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3">
+            <div class="font-rail font-bold text-emerald-400 mb-1">3. BOOST & AVOID</div>
+            <p class="text-slate-300 leading-snug">Hold <strong class="text-sky-300">SPACE</strong> or <strong class="text-sky-300">⚡ BOOST</strong> when your path is clear. Watch out for yellow patrolling handcars!</p>
+          </div>
+        </div>
+
+        <!-- 5 Stage Selector -->
+        <div class="mb-5">
+          <div class="flex justify-between items-center mb-2">
+            <h3 class="font-rail font-bold text-sm text-amber-300 uppercase tracking-wider">Select Railway Stage</h3>
+            <span class="text-[11px] text-slate-400">Click any stage to play</span>
+          </div>
+          <div id="level-grid" class="grid grid-cols-1 sm:grid-cols-5 gap-2">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 border-t border-slate-800">
+          <div class="text-xs text-slate-400">
+            Tip: Press <strong class="text-slate-200">P</strong> anytime to pause and inspect track connections.
+          </div>
+          <button id="btn-play-selected" class="w-full sm:w-auto px-7 py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 active:scale-95 text-slate-950 font-rail font-bold text-base tracking-wide shadow-lg transition cursor-pointer">
+            START STAGE 1 ►
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL OVERLAY: WIN -->
+    <div id="modal-win" class="hidden absolute inset-0 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 z-30">
+      <div class="bg-slate-900 border-2 border-emerald-400/60 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl">
+        <div class="w-16 h-16 mx-auto mb-3 rounded-2xl bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center text-emerald-400 text-3xl">
+          🏆
+        </div>
+        <span id="win-badge" class="inline-block bg-emerald-500/20 text-emerald-300 font-rail text-xs font-bold px-3 py-0.5 rounded-full mb-1">
+          STAGE 1 CLEARED!
+        </span>
+        <h2 id="win-title" class="font-rail text-2xl sm:text-3xl font-bold text-white mb-2">
+          FIRST TO THE STATION!
+        </h2>
+        <p id="win-subtitle" class="text-slate-300 text-xs sm:text-sm mb-5">
+          Clean switching brought the Blue Express into the terminal ahead of schedule!
+        </p>
+
+        <div class="bg-slate-950/90 border border-slate-800 rounded-2xl p-4 mb-5 space-y-2 text-sm font-rail">
+          <div class="flex justify-between">
+            <span class="text-slate-400">ARRIVAL TIME:</span>
+            <span id="win-time" class="text-sky-300 font-bold">14.2s</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-400">SWITCHES USED:</span>
+            <span id="win-switches" class="text-amber-300 font-bold">3</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-400">LEAD MARGIN BONUS:</span>
+            <span id="win-margin" class="text-emerald-400 font-bold">+450 pts</span>
+          </div>
+          <div class="h-px bg-slate-800 my-1"></div>
+          <div class="flex justify-between text-base">
+            <span class="text-amber-300 font-bold">STAGE SCORE:</span>
+            <span id="win-score" class="text-amber-400 font-bold">1,650</span>
+          </div>
+        </div>
+
+        <div class="flex gap-2.5">
+          <button id="btn-win-replay" class="flex-1 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-amber-200 font-rail font-bold text-sm transition cursor-pointer">
+            REPLAY
+          </button>
+          <button id="btn-next-level" class="flex-[2] py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-400 hover:from-emerald-300 hover:to-teal-300 active:scale-95 text-slate-950 font-rail font-bold text-sm sm:text-base shadow-lg transition cursor-pointer">
+            NEXT STAGE ►
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL OVERLAY: LOSE -->
+    <div id="modal-lose" class="hidden absolute inset-0 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 z-30">
+      <div class="bg-slate-900 border-2 border-rose-500/60 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl">
+        <div class="w-16 h-16 mx-auto mb-3 rounded-2xl bg-rose-500/20 border border-rose-400/50 flex items-center justify-center text-rose-400 text-3xl">
+          🚨
+        </div>
+        <span class="inline-block bg-rose-500/20 text-rose-300 font-rail text-xs font-bold px-3 py-0.5 rounded-full mb-1">
+          RACE HALTED
+        </span>
+        <h2 id="lose-title" class="font-rail text-2xl sm:text-3xl font-bold text-white mb-2">
+          RIVAL FINISHED FIRST!
+        </h2>
+        <p id="lose-reason" class="text-slate-300 text-xs sm:text-sm mb-5">
+          The Red Rival Locomotive reached the finish station before you. Toggle switches earlier to take the shorter main line!
+        </p>
+
+        <div class="flex gap-2.5">
+          <button id="btn-lose-stages" class="flex-1 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 font-rail font-bold text-sm transition cursor-pointer">
+            STAGES
+          </button>
+          <button id="btn-lose-retry" class="flex-[2] py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 active:scale-95 text-slate-950 font-rail font-bold text-sm sm:text-base shadow-lg transition cursor-pointer">
+            TRY AGAIN ↻
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    /**
+     * G0261: TRAIN SWITCH RACE
+     * Single-Screen 2D HTML5 Canvas Railway Graph & Switch Racing Game
+     *
+     * Architecture:
+     * - Directed Railway Node & Edge Graph with normalized coordinates (nx: 0..1, ny: 0..1)
+     * - Switch Nodes store `outEdges: [edgeIdA, edgeIdB]` and `activeIndex: 0 | 1`
+     * - Dead-End Bumper Nodes cause immediate derailment if entered
+     * - Finish Node crowns whichever train (Player or Rival) arrives first
+     * - Moving Blockers patrol along dedicated track edges with collision detection
+     * - Procedural Web Audio API sound effects (switch clack, train whistle, chug, crash, fanfare)
+     */
+
+    // =========================================================================
+    // 1. PROCEDURAL WEB AUDIO ENGINE
+    // =========================================================================
+    class RailAudio {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.chugTimer = 0;
+      }
+
+      init() {
+        if (this.ctx) return;
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+        } catch (e) {
+          console.warn('Web Audio unavailable:', e);
+        }
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+      }
+
+      playTone(freq, type, duration, vol = 0.15, slideFreq = null, delay = 0) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideFreq) {
+          osc.frequency.exponentialRampToValueAtTime(slideFreq, now + duration);
+        }
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      }
+
+      playSwitchClack(isAlt) {
+        // Metallic railway point lever clack
+        this.playTone(isAlt ? 420 : 340, 'square', 0.06, 0.16, 140, 0);
+        this.playTone(isAlt ? 620 : 510, 'triangle', 0.09, 0.18, 220, 0.045);
+      }
+
+      playWhistle() {
+        // Two-tone brass steam whistle
+        this.playTone(587.33, 'triangle', 0.28, 0.14, 580, 0);
+        this.playTone(739.99, 'triangle', 0.28, 0.12, 732, 0);
+        this.playTone(587.33, 'triangle', 0.36, 0.14, 575, 0.32);
+        this.playTone(739.99, 'triangle', 0.36, 0.12, 728, 0.32);
+      }
+
+      updateChug(dt, speedMult, active) {
+        if (this.muted || !active) return;
+        this.chugTimer -= dt * speedMult;
+        if (this.chugTimer <= 0) {
+          this.chugTimer = 0.24;
+          this.playTone(95, 'sawtooth', 0.055, 0.045, 55, 0);
+        }
+      }
+
+      playCrash() {
+        this.playTone(140, 'sawtooth', 0.35, 0.25, 38, 0);
+        this.playTone(95, 'square', 0.32, 0.22, 30, 0.04);
+      }
+
+      playWin() {
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((n, i) => this.playTone(n, 'triangle', 0.26, 0.16, null, i * 0.09));
+      }
+
+      playLose() {
+        const notes = [349.23, 311.13, 277.18, 220];
+        notes.forEach((n, i) => this.playTone(n, 'sawtooth', 0.28, 0.14, null, i * 0.12));
+      }
+    }
+
+    const sfx = new RailAudio();
+
+    // =========================================================================
+    // 2. FIVE PROGRESSIVE RAILWAY LEVELS (GRAPH TOPOLOGY)
+    // =========================================================================
+    // Node types:
+    // - 'start_player': Blue Express spawn
+    // - 'start_rival': Red Rival spawn
+    // - 'switch': Interactive junction (has `switchNum`, `outEdges: [e0, e1]`, `defaultIndex`)
+    // - 'merge': Automatic converging junction (1 outgoing edge)
+    // - 'bumper': Dead-end buffer (crash if hit!)
+    // - 'finish': Checkered Finish Station
+    const LEVELS = [
+      {
+        id: 1,
+        name: "Valley Yard",
+        subtitle: "Training Layout • No Time Pressure",
+        description: "Learn how railway switches work! Click Switch 1, 2, and 3 (or press keys 1-3) to route your Blue Express around dead-end sidings to the Finish Station.",
+        playerSpeed: 0.095, // Normalized screen units per second (calm training pace)
+        rivalSpeed: 0.025,  // Very slow yard locomotive (no time pressure)
+        parSwitches: 3,
+        nodes: {
+          P_START: { nx: 0.08, ny: 0.35, type: 'start_player', label: 'EXPRESS DEPOT' },
+          R_START: { nx: 0.08, ny: 0.80, type: 'start_rival', label: 'LOCAL YARD' },
+          SW1:     { nx: 0.28, ny: 0.35, type: 'switch', switchNum: 1, outEdges: ['E_SW1_DEAD', 'E_SW1_MID'], defaultIndex: 0 },
+          DEAD1:   { nx: 0.45, ny: 0.17, type: 'bumper' },
+          SW2:     { nx: 0.50, ny: 0.52, type: 'switch', switchNum: 2, outEdges: ['E_SW2_DEAD', 'E_SW2_SW3'], defaultIndex: 0 },
+          DEAD2:   { nx: 0.68, ny: 0.70, type: 'bumper' },
+          SW3:     { nx: 0.72, ny: 0.36, type: 'switch', switchNum: 3, outEdges: ['E_SW3_DEAD', 'E_SW3_FIN'], defaultIndex: 0 },
+          DEAD3:   { nx: 0.86, ny: 0.18, type: 'bumper' },
+          R_MID:   { nx: 0.52, ny: 0.84, type: 'merge' },
+          FINISH:  { nx: 0.91, ny: 0.48, type: 'finish', label: 'VALLEY STATION' }
+        },
+        edges: [
+          { id: 'E_P0',       from: 'P_START', to: 'SW1' },
+          { id: 'E_SW1_DEAD', from: 'SW1',     to: 'DEAD1' },
+          { id: 'E_SW1_MID',  from: 'SW1',     to: 'SW2' },
+          { id: 'E_SW2_DEAD', from: 'SW2',     to: 'DEAD2' },
+          { id: 'E_SW2_SW3',  from: 'SW2',     to: 'SW3' },
+          { id: 'E_SW3_DEAD', from: 'SW3',     to: 'DEAD3' },
+          { id: 'E_SW3_FIN',  from: 'SW3',     to: 'FINISH' },
+          // Rival scenic loop
+          { id: 'E_R0',       from: 'R_START', to: 'R_MID' },
+          { id: 'E_R1',       from: 'R_MID',   to: 'FINISH' }
+        ],
+        blockers: []
+      },
+      {
+        id: 2,
+        name: "Crossing Express",
+        subtitle: "Rival Race & Moving Blocker",
+        description: "The Red Rival Express is racing you! Flip switches to dodge a patrolling yellow maintenance handcar and beat the rival to the finish.",
+        playerSpeed: 0.125,
+        rivalSpeed: 0.112,
+        parSwitches: 4,
+        nodes: {
+          P_START: { nx: 0.08, ny: 0.30, type: 'start_player', label: 'NORTH LINE' },
+          R_START: { nx: 0.08, ny: 0.72, type: 'start_rival', label: 'SOUTH EXPRESS' },
+          SW1:     { nx: 0.26, ny: 0.30, type: 'switch', switchNum: 1, outEdges: ['E_P_TOP', 'E_P_CROSS'], defaultIndex: 0 },
+          TOP_M:   { nx: 0.50, ny: 0.18, type: 'merge' },
+          SW2:     { nx: 0.44, ny: 0.48, type: 'switch', switchNum: 2, outEdges: ['E_MID_DEAD', 'E_MID_SW3'], defaultIndex: 0 },
+          DEAD1:   { nx: 0.60, ny: 0.63, type: 'bumper' },
+          SW3:     { nx: 0.68, ny: 0.34, type: 'switch', switchNum: 3, outEdges: ['E_SW3_TOP', 'E_SW3_FIN'], defaultIndex: 0 },
+          // Rival switches
+          R_SW4:   { nx: 0.36, ny: 0.74, type: 'switch', switchNum: 4, outEdges: ['E_R_FAST', 'E_R_DETOUR'], defaultIndex: 0 },
+          R_LOOP:  { nx: 0.62, ny: 0.85, type: 'merge' },
+          FINISH:  { nx: 0.91, ny: 0.48, type: 'finish', label: 'CROSSING TERMINAL' }
+        },
+        edges: [
+          { id: 'E_P0',       from: 'P_START', to: 'SW1' },
+          { id: 'E_P_TOP',    from: 'SW1',     to: 'TOP_M' },
+          { id: 'E_TOP_SW3',  from: 'TOP_M',   to: 'SW3' },
+          { id: 'E_P_CROSS',  from: 'SW1',     to: 'SW2' },
+          { id: 'E_MID_DEAD', from: 'SW2',     to: 'DEAD1' },
+          { id: 'E_MID_SW3',  from: 'SW2',     to: 'SW3' },
+          { id: 'E_SW3_TOP',  from: 'SW3',     to: 'FINISH' },
+          { id: 'E_SW3_FIN',  from: 'SW3',     to: 'R_LOOP' },
+          // Rival track
+          { id: 'E_R0',       from: 'R_START', to: 'R_SW4' },
+          { id: 'E_R_FAST',   from: 'R_SW4',   to: 'FINISH' },
+          { id: 'E_R_DETOUR', from: 'R_SW4',   to: 'R_LOOP' },
+          { id: 'E_RL_FIN',   from: 'R_LOOP',  to: 'FINISH' }
+        ],
+        blockers: [
+          // Patrolling yellow handcar on top straightaway E_TOP_SW3
+          { edgeId: 'E_TOP_SW3', t: 0.5, dir: 1, speed: 0.65, label: 'HANDCAR' }
+        ]
+      },
+      {
+        id: 3,
+        name: "Twin Bridges",
+        subtitle: "Shared Bottleneck & Dual Blockers",
+        description: "Both trains converge on the Central Bridge! Time Switch 2 to claim the direct span while diverting the rival onto the South Viaduct.",
+        playerSpeed: 0.135,
+        rivalSpeed: 0.132,
+        parSwitches: 4,
+        nodes: {
+          P_START: { nx: 0.07, ny: 0.25, type: 'start_player', label: 'WEST EXPRESS' },
+          R_START: { nx: 0.07, ny: 0.75, type: 'start_rival', label: 'RED ARROW' },
+          SW1:     { nx: 0.24, ny: 0.25, type: 'switch', switchNum: 1, outEdges: ['E_P_NORTH', 'E_P_BRIDGE'], defaultIndex: 0 },
+          N_YARD:  { nx: 0.45, ny: 0.15, type: 'merge' },
+          BRIDGE:  { nx: 0.40, ny: 0.50, type: 'merge' },
+          SW2:     { nx: 0.58, ny: 0.50, type: 'switch', switchNum: 2, outEdges: ['E_BR_SOUTH', 'E_BR_NORTH'], defaultIndex: 0 },
+          SW3:     { nx: 0.68, ny: 0.24, type: 'switch', switchNum: 3, outEdges: ['E_N_DEAD', 'E_N_FIN'], defaultIndex: 0 },
+          DEAD_N:  { nx: 0.84, ny: 0.13, type: 'bumper' },
+          SW4:     { nx: 0.72, ny: 0.76, type: 'switch', switchNum: 4, outEdges: ['E_S_FIN', 'E_S_DEAD'], defaultIndex: 1 },
+          DEAD_S:  { nx: 0.86, ny: 0.87, type: 'bumper' },
+          FINISH:  { nx: 0.92, ny: 0.50, type: 'finish', label: 'TWIN BRIDGES' }
+        },
+        edges: [
+          { id: 'E_P0',       from: 'P_START', to: 'SW1' },
+          { id: 'E_P_NORTH',  from: 'SW1',     to: 'N_YARD' },
+          { id: 'E_NY_SW3',   from: 'N_YARD',  to: 'SW3' },
+          { id: 'E_P_BRIDGE', from: 'SW1',     to: 'BRIDGE' },
+          { id: 'E_R0',       from: 'R_START', to: 'BRIDGE' },
+          { id: 'E_BR_SW2',   from: 'BRIDGE',  to: 'SW2' },
+          { id: 'E_BR_NORTH', from: 'SW2',     to: 'SW3' },
+          { id: 'E_BR_SOUTH', from: 'SW2',     to: 'SW4' },
+          { id: 'E_N_DEAD',   from: 'SW3',     to: 'DEAD_N' },
+          { id: 'E_N_FIN',    from: 'SW3',     to: 'FINISH' },
+          { id: 'E_S_FIN',    from: 'SW4',     to: 'FINISH' },
+          { id: 'E_S_DEAD',   from: 'SW4',     to: 'DEAD_S' }
+        ],
+        blockers: [
+          { edgeId: 'E_NY_SW3', t: 0.3, dir: 1, speed: 0.72, label: 'SHUNTER' },
+          { edgeId: 'E_S_FIN',  t: 0.7, dir: -1, speed: 0.65, label: 'CARGO' }
+        ]
+      },
+      {
+        id: 4,
+        name: "Freight Yard Maze",
+        subtitle: "6-Switch Interlocking Yard",
+        description: "Navigate a dense 6-switch freight interlocking yard! Avoid dead-end sidings and patrolling yard shunters while outrunning the Red Express.",
+        playerSpeed: 0.142,
+        rivalSpeed: 0.138,
+        parSwitches: 5,
+        nodes: {
+          P_START: { nx: 0.07, ny: 0.22, type: 'start_player', label: 'FREIGHT WEST' },
+          R_START: { nx: 0.07, ny: 0.78, type: 'start_rival', label: 'RED FREIGHT' },
+          SW1:     { nx: 0.22, ny: 0.22, type: 'switch', switchNum: 1, outEdges: ['E1_DEAD', 'E1_MID'], defaultIndex: 0 },
+          DEAD1:   { nx: 0.36, ny: 0.11, type: 'bumper' },
+          SW2:     { nx: 0.38, ny: 0.36, type: 'switch', switchNum: 2, outEdges: ['E2_UP', 'E2_DOWN'], defaultIndex: 1 },
+          UP_M:    { nx: 0.56, ny: 0.20, type: 'merge' },
+          SW3:     { nx: 0.52, ny: 0.52, type: 'switch', switchNum: 3, outEdges: ['E3_SW4', 'E3_SW5'], defaultIndex: 0 },
+          SW4:     { nx: 0.72, ny: 0.28, type: 'switch', switchNum: 4, outEdges: ['E4_DEAD', 'E4_FIN'], defaultIndex: 0 },
+          DEAD2:   { nx: 0.85, ny: 0.14, type: 'bumper' },
+          // Rival switches
+          SW5:     { nx: 0.32, ny: 0.78, type: 'switch', switchNum: 5, outEdges: ['E5_MAIN', 'E5_LOOP'], defaultIndex: 0 },
+          SW6:     { nx: 0.68, ny: 0.68, type: 'switch', switchNum: 6, outEdges: ['E6_FIN', 'E6_LOOP'], defaultIndex: 0 },
+          S_LOOP:  { nx: 0.54, ny: 0.86, type: 'merge' },
+          FINISH:  { nx: 0.92, ny: 0.48, type: 'finish', label: 'YARD CENTRAL' }
+        },
+        edges: [
+          { id: 'E_P0',    from: 'P_START', to: 'SW1' },
+          { id: 'E1_DEAD', from: 'SW1',     to: 'DEAD1' },
+          { id: 'E1_MID',  from: 'SW1',     to: 'SW2' },
+          { id: 'E2_UP',   from: 'SW2',     to: 'UP_M' },
+          { id: 'E_UP_4',  from: 'UP_M',    to: 'SW4' },
+          { id: 'E2_DOWN', from: 'SW2',     to: 'SW3' },
+          { id: 'E3_SW4',  from: 'SW3',     to: 'SW4' },
+          { id: 'E3_SW5',  from: 'SW3',     to: 'SW6' },
+          { id: 'E4_DEAD', from: 'SW4',     to: 'DEAD2' },
+          { id: 'E4_FIN',  from: 'SW4',     to: 'FINISH' },
+          // Rival edges
+          { id: 'E_R0',    from: 'R_START', to: 'SW5' },
+          { id: 'E5_MAIN', from: 'SW5',     to: 'SW6' },
+          { id: 'E5_LOOP', from: 'SW5',     to: 'S_LOOP' },
+          { id: 'E_SL_6',  from: 'S_LOOP',  to: 'SW6' },
+          { id: 'E6_FIN',  from: 'SW6',     to: 'FINISH' },
+          { id: 'E6_LOOP', from: 'SW6',     to: 'S_LOOP' }
+        ],
+        blockers: [
+          { edgeId: 'E_UP_4',  t: 0.25, dir: 1, speed: 0.78, label: 'YARD 01' },
+          { edgeId: 'E5_MAIN', t: 0.75, dir: -1, speed: 0.68, label: 'YARD 02' }
+        ]
+      },
+      {
+        id: 5,
+        name: "Grand Central Showdown",
+        subtitle: "7-Switch Master Terminal",
+        description: "The ultimate 7-switch terminal championship! Chain switches cleanly across three tiers, dodge fast patrol cars, and beat the Red Bullet to Grand Central.",
+        playerSpeed: 0.152,
+        rivalSpeed: 0.148,
+        parSwitches: 6,
+        nodes: {
+          P_START: { nx: 0.06, ny: 0.24, type: 'start_player', label: 'BLUE BULLET' },
+          R_START: { nx: 0.06, ny: 0.76, type: 'start_rival', label: 'RED BULLET' },
+          SW1:     { nx: 0.20, ny: 0.24, type: 'switch', switchNum: 1, outEdges: ['E1_A', 'E1_B'], defaultIndex: 1 },
+          SW2:     { nx: 0.22, ny: 0.76, type: 'switch', switchNum: 2, outEdges: ['E2_A', 'E2_B'], defaultIndex: 0 },
+          N_PASS:  { nx: 0.42, ny: 0.15, type: 'merge' },
+          CENTER:  { nx: 0.40, ny: 0.50, type: 'switch', switchNum: 3, outEdges: ['E3_N', 'E3_S'], defaultIndex: 0 },
+          S_PASS:  { nx: 0.44, ny: 0.85, type: 'merge' },
+          SW4:     { nx: 0.60, ny: 0.24, type: 'switch', switchNum: 4, outEdges: ['E4_DEAD', 'E4_SW6'], defaultIndex: 0 },
+          DEAD1:   { nx: 0.76, ny: 0.12, type: 'bumper' },
+          SW5:     { nx: 0.62, ny: 0.74, type: 'switch', switchNum: 5, outEdges: ['E5_SW7', 'E5_DEAD'], defaultIndex: 1 },
+          DEAD2:   { nx: 0.78, ny: 0.88, type: 'bumper' },
+          SW6:     { nx: 0.77, ny: 0.34, type: 'switch', switchNum: 6, outEdges: ['E6_FIN', 'E6_MID'], defaultIndex: 1 },
+          SW7:     { nx: 0.77, ny: 0.64, type: 'switch', switchNum: 7, outEdges: ['E7_MID', 'E7_FIN'], defaultIndex: 0 },
+          FINISH:  { nx: 0.93, ny: 0.49, type: 'finish', label: 'GRAND CENTRAL' }
+        },
+        edges: [
+          { id: 'E_P0',    from: 'P_START', to: 'SW1' },
+          { id: 'E1_A',    from: 'SW1',     to: 'N_PASS' },
+          { id: 'E1_B',    from: 'SW1',     to: 'CENTER' },
+          { id: 'E_R0',    from: 'R_START', to: 'SW2' },
+          { id: 'E2_A',    from: 'SW2',     to: 'CENTER' },
+          { id: 'E2_B',    from: 'SW2',     to: 'S_PASS' },
+          { id: 'E_NP_4',  from: 'N_PASS',  to: 'SW4' },
+          { id: 'E3_N',    from: 'CENTER',  to: 'SW4' },
+          { id: 'E3_S',    from: 'CENTER',  to: 'SW5' },
+          { id: 'E_SP_5',  from: 'S_PASS',  to: 'SW5' },
+          { id: 'E4_DEAD', from: 'SW4',     to: 'DEAD1' },
+          { id: 'E4_SW6',  from: 'SW4',     to: 'SW6' },
+          { id: 'E5_SW7',  from: 'SW5',     to: 'SW7' },
+          { id: 'E5_DEAD', from: 'SW5',     to: 'DEAD2' },
+          { id: 'E6_FIN',  from: 'SW6',     to: 'FINISH' },
+          { id: 'E6_MID',  from: 'SW6',     to: 'SW7' },
+          { id: 'E7_MID',  from: 'SW7',     to: 'SW6' },
+          { id: 'E7_FIN',  from: 'SW7',     to: 'FINISH' }
+        ],
+        blockers: [
+          { edgeId: 'E_NP_4', t: 0.4, dir: 1, speed: 0.85, label: 'PATROL A' },
+          { edgeId: 'E_SP_5', t: 0.6, dir: -1, speed: 0.80, label: 'PATROL B' },
+          { edgeId: 'E6_MID', t: 0.5, dir: 1, speed: 0.75, label: 'SHUTTLE' }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 3. CANVAS & STATE INITIALIZATION
+    // =========================================================================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const wrapper = document.getElementById('canvas-wrapper');
+
+    let width = 960;
+    let height = 540;
+
+    function resizeCanvas() {
+      const rect = wrapper.getBoundingClientRect();
+      width = rect.width;
+      height = rect.height;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    let selectedLevelIndex = 0;
+    let bestScores = [0, 0, 0, 0, 0];
+
+    // Active runtime state
+    let gameState = 'MENU'; // 'MENU' | 'PLAYING' | 'PAUSED' | 'WIN' | 'LOSE'
+    let currentLevel = LEVELS[0];
+    let nodesMap = {};
+    let edgesMap = {};
+    let activeBlockers = [];
+    let particles = [];
+    let floatingLabels = [];
+
+    let elapsedTime = 0;
+    let switchesUsed = 0;
+    let boostHeld = false;
+
+    const playerTrain = {
+      name: 'PLAYER EXPRESS',
+      color: '#0ea5e9',
+      accent: '#bae6fd',
+      edgeId: '',
+      t: 0,
+      speed: 0.12,
+      x: 0,
+      y: 0,
+      angle: 0,
+      progressPct: 0,
+      smokeTimer: 0
+    };
+
+    const rivalTrain = {
+      name: 'RIVAL LOCO',
+      color: '#f43f5e',
+      accent: '#fecdd3',
+      edgeId: '',
+      t: 0,
+      speed: 0.11,
+      x: 0,
+      y: 0,
+      angle: 0,
+      progressPct: 0,
+      smokeTimer: 0
+    };
+
+    // =========================================================================
+    // 4. LEVEL SETUP & GRAPH HELPERS
+    // =========================================================================
+    function getOutgoingEdges(nodeId) {
+      return currentLevel.edges.filter(e => e.from === nodeId);
+    }
+
+    function getEdgeLengthNorm(edge) {
+      const n1 = nodesMap[edge.from];
+      const n2 = nodesMap[edge.to];
+      return Math.hypot(n2.nx - n1.nx, n2.ny - n1.ny);
+    }
+
+    function loadLevel(index) {
+      selectedLevelIndex = index;
+      currentLevel = LEVELS[index];
+
+      // Deep clone nodes & edges
+      nodesMap = {};
+      for (const [id, node] of Object.entries(currentLevel.nodes)) {
+        nodesMap[id] = {
+          ...node,
+          id,
+          activeIndex: node.defaultIndex || 0,
+          pulse: 0
+        };
+      }
+
+      edgesMap = {};
+      for (const e of currentLevel.edges) {
+        edgesMap[e.id] = { ...e };
+      }
+
+      activeBlockers = currentLevel.blockers.map(b => ({
+        ...b,
+        x: 0,
+        y: 0,
+        angle: 0
+      }));
+
+      particles = [];
+      floatingLabels = [];
+      elapsedTime = 0;
+      switchesUsed = 0;
+      boostHeld = false;
+
+      // Initialize Player Train on first outgoing edge from P_START
+      const pStartEdges = getOutgoingEdges('P_START');
+      playerTrain.edgeId = pStartEdges[0].id;
+      playerTrain.t = 0;
+      playerTrain.speed = currentLevel.playerSpeed;
+      playerTrain.progressPct = 0;
+
+      // Initialize Rival Train on first outgoing edge from R_START
+      const rStartEdges = getOutgoingEdges('R_START');
+      rivalTrain.edgeId = rStartEdges[0].id;
+      rivalTrain.t = 0;
+      rivalTrain.speed = currentLevel.rivalSpeed;
+      rivalTrain.progressPct = 0;
+
+      syncTrainPosition(playerTrain);
+      syncTrainPosition(rivalTrain);
+
+      // Update UI
+      document.getElementById('hud-level-name').textContent =
+        `Level ${currentLevel.id}/5: ${currentLevel.name}`;
+      document.getElementById('btn-pause').textContent = 'PAUSE';
+      renderSwitchQuickbar();
+      updateHUD();
+
+      document.getElementById('modal-start').classList.add('hidden');
+      document.getElementById('modal-win').classList.add('hidden');
+      document.getElementById('modal-lose').classList.add('hidden');
+
+      gameState = 'PLAYING';
+      sfx.init();
+      sfx.playWhistle();
+    }
+
+    function toggleSwitch(nodeId) {
+      if (gameState !== 'PLAYING' && gameState !== 'PAUSED') return;
+      const node = nodesMap[nodeId];
+      if (!node || node.type !== 'switch') return;
+
+      node.activeIndex = (node.activeIndex + 1) % node.outEdges.length;
+      node.pulse = 1.0;
+      switchesUsed++;
+      sfx.playSwitchClack(node.activeIndex === 1);
+
+      floatingLabels.push({
+        nx: node.nx,
+        ny: node.ny - 0.04,
+        text: `SW #${node.switchNum} FLIPPED`,
+        color: '#fde047',
+        life: 0.85
+      });
+
+      renderSwitchQuickbar();
+      updateHUD();
+    }
+
+    // =========================================================================
+    // 5. SIMULATION & TRAIN MOVEMENT LOGIC
+    // =========================================================================
+    function syncTrainPosition(train) {
+      const edge = edgesMap[train.edgeId];
+      if (!edge) return;
+      const n1 = nodesMap[edge.from];
+      const n2 = nodesMap[edge.to];
+      const nx = n1.nx + (n2.nx - n1.nx) * train.t;
+      const ny = n1.ny + (n2.ny - n1.ny) * train.t;
+      train.x = nx * width;
+      train.y = ny * height;
+      train.angle = Math.atan2((n2.ny - n1.ny) * height, (n2.nx - n1.nx) * width);
+      train.progressPct = Math.min(100, Math.max(0, Math.round(((nx - 0.07) / 0.85) * 100)));
+    }
+
+    function advanceTrain(train, dt, isPlayer) {
+      const edge = edgesMap[train.edgeId];
+      if (!edge) return;
+
+      const edgeLen = Math.max(0.02, getEdgeLengthNorm(edge));
+      const speedMult = isPlayer && boostHeld ? 1.65 : 1.0;
+      const distStep = train.speed * speedMult * dt;
+      train.t += distStep / edgeLen;
+
+      // Spawn steam puffs
+      train.smokeTimer -= dt * speedMult;
+      if (train.smokeTimer <= 0) {
+        train.smokeTimer = isPlayer ? 0.14 : 0.18;
+        particles.push({
+          x: train.x - Math.cos(train.angle) * 10,
+          y: train.y - Math.sin(train.angle) * 10,
+          vx: (Math.random() - 0.5) * 14,
+          vy: -16 - Math.random() * 14,
+          r: isPlayer && boostHeld ? 6 : 4.5,
+          alpha: 0.7,
+          color: isPlayer ? '#e0f2fe' : '#ffe4e6'
+        });
+      }
+
+      // Check node arrival when t >= 1.0
+      if (train.t >= 1.0) {
+        const overflow = (train.t - 1.0) * edgeLen;
+        const arrivedNode = nodesMap[edge.to];
+
+        if (arrivedNode.type === 'finish') {
+          train.t = 1.0;
+          syncTrainPosition(train);
+          if (isPlayer) {
+            triggerWin();
+          } else {
+            triggerLose(
+              'RIVAL FINISHED FIRST!',
+              'The Red Rival Locomotive reached the terminal station ahead of your express. Divert switches earlier or hold BOOST on clear straightaways!'
+            );
+          }
+          return;
+        }
+
+        if (arrivedNode.type === 'bumper') {
+          train.t = 1.0;
+          syncTrainPosition(train);
+          if (isPlayer) {
+            sfx.playCrash();
+            triggerLose(
+              'DEAD-END BUFFER CRASH!',
+              'Your Blue Express ran into a closed siding bumper! Flip the switch junction before your train reaches it.'
+            );
+          } else {
+            // If rival hits a bumper (if player diverted rival onto a siding!), rival bounces back to previous node
+            train.t = 0.05;
+          }
+          return;
+        }
+
+        // Transition to next edge
+        let nextEdgeId = null;
+        if (arrivedNode.type === 'switch') {
+          nextEdgeId = arrivedNode.outEdges[arrivedNode.activeIndex];
+        } else {
+          const outs = getOutgoingEdges(arrivedNode.id);
+          if (outs.length > 0) {
+            nextEdgeId = outs[0].id;
+          }
+        }
+
+        if (nextEdgeId && edgesMap[nextEdgeId]) {
+          train.edgeId = nextEdgeId;
+          const nextLen = Math.max(0.02, getEdgeLengthNorm(edgesMap[nextEdgeId]));
+          train.t = Math.min(0.95, overflow / nextLen);
+        } else {
+          train.t = 1.0;
+        }
+      }
+
+      syncTrainPosition(train);
+    }
+
+    function update(dt) {
+      // Decay switch pulse animations
+      for (const node of Object.values(nodesMap)) {
+        if (node.pulse > 0) {
+          node.pulse = Math.max(0, node.pulse - dt * 2.5);
+        }
+      }
+
+      // Update floating feedback labels
+      for (let i = floatingLabels.length - 1; i >= 0; i--) {
+        floatingLabels[i].ny -= dt * 0.03;
+        floatingLabels[i].life -= dt;
+        if (floatingLabels[i].life <= 0) floatingLabels.splice(i, 1);
+      }
+
+      // Update steam particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.r += dt * 7;
+        p.alpha -= dt * 0.85;
+        if (p.alpha <= 0) particles.splice(i, 1);
+      }
+
+      if (gameState !== 'PLAYING') return;
+
+      elapsedTime += dt;
+      sfx.updateChug(dt, boostHeld ? 1.65 : 1.0, true);
+
+      // Update patrolling yard blockers
+      for (const b of activeBlockers) {
+        const edge = edgesMap[b.edgeId];
+        if (!edge) continue;
+        const edgeLen = Math.max(0.05, getEdgeLengthNorm(edge));
+        b.t += (b.dir * b.speed * 0.14 * dt) / edgeLen;
+        if (b.t >= 0.88) {
+          b.t = 0.88;
+          b.dir = -1;
+        } else if (b.t <= 0.12) {
+          b.t = 0.12;
+          b.dir = 1;
+        }
+        const n1 = nodesMap[edge.from];
+        const n2 = nodesMap[edge.to];
+        b.x = (n1.nx + (n2.nx - n1.nx) * b.t) * width;
+        b.y = (n1.ny + (n2.ny - n1.ny) * b.t) * height;
+        b.angle = Math.atan2((n2.ny - n1.ny) * height, (n2.nx - n1.nx) * width);
+
+        // Check collision with Player Train
+        const distPlayer = Math.hypot(playerTrain.x - b.x, playerTrain.y - b.y);
+        if (distPlayer < 26) {
+          sfx.playCrash();
+          triggerLose(
+            'COLLISION WITH YARD BLOCKER!',
+            `Your locomotive collided with the patrolling ${b.label}! Route onto an alternate track or time your crossing.`
+          );
+          return;
+        }
+      }
+
+      // Advance Player & Rival Trains
+      advanceTrain(playerTrain, dt, true);
+      if (gameState !== 'PLAYING') return;
+
+      advanceTrain(rivalTrain, dt, false);
+      if (gameState !== 'PLAYING') return;
+
+      // Check direct head-on / side collision between Player and Rival on shared bridges
+      const trainDist = Math.hypot(playerTrain.x - rivalTrain.x, playerTrain.y - rivalTrain.y);
+      if (trainDist < 24) {
+        sfx.playCrash();
+        triggerLose(
+          'JUNCTION COLLISION!',
+          'Your Blue Express and the Red Rival Locomotive collided on a shared crossing! Use the switches to separate your paths.'
+        );
+        return;
+      }
+
+      updateHUD();
+    }
+
+    // =========================================================================
+    // 6. HUD, QUICKBAR & MODAL HANDLERS
+    // =========================================================================
+    function updateHUD() {
+      document.getElementById('hud-you-pct').textContent = `${playerTrain.progressPct}%`;
+      document.getElementById('hud-rival-pct').textContent = `${rivalTrain.progressPct}%`;
+      document.getElementById('hud-you-bar').style.width = `${playerTrain.progressPct}%`;
+      document.getElementById('hud-rival-bar').style.width = `${rivalTrain.progressPct}%`;
+
+      document.getElementById('hud-switches').textContent = switchesUsed;
+      document.getElementById('hud-timer').textContent = `${elapsedTime.toFixed(1)}s`;
+
+      const liveScore = Math.max(
+        0,
+        1000 + (playerTrain.progressPct - rivalTrain.progressPct) * 8 - switchesUsed * 25
+      );
+      document.getElementById('hud-score').textContent = Math.round(liveScore).toLocaleString();
+    }
+
+    function renderSwitchQuickbar() {
+      const container = document.getElementById('switch-buttons-container');
+      container.innerHTML = '';
+
+      const switches = Object.values(nodesMap)
+        .filter(n => n.type === 'switch')
+        .sort((a, b) => a.switchNum - b.switchNum);
+
+      switches.forEach(sw => {
+        const btn = document.createElement('button');
+        const isAlt = sw.activeIndex === 1;
+        btn.className = `px-3 py-1.5 rounded-xl font-rail font-bold text-xs sm:text-sm border transition flex items-center gap-1.5 cursor-pointer active:scale-95 ${
+          isAlt
+            ? 'bg-amber-400 text-slate-950 border-amber-200 shadow-md shadow-amber-500/20'
+            : 'bg-slate-800 text-amber-300 border-amber-500/50 hover:bg-slate-700'
+        }`;
+        btn.innerHTML = `
+          <span>SW #${sw.switchNum}</span>
+          <span class="text-[10px] px-1.5 py-0.5 rounded ${isAlt ? 'bg-slate-950 text-amber-300' : 'bg-slate-950 text-sky-300'}">
+            ${isAlt ? 'ALT' : 'MAIN'}
+          </span>
+        `;
+        btn.addEventListener('click', () => toggleSwitch(sw.id));
+        container.appendChild(btn);
+      });
+    }
+
+    function renderLevelSelector() {
+      const grid = document.getElementById('level-grid');
+      grid.innerHTML = '';
+      LEVELS.forEach((lvl, idx) => {
+        const isSel = idx === selectedLevelIndex;
+        const btn = document.createElement('button');
+        btn.className = `text-left p-2.5 rounded-2xl border transition flex flex-col justify-between cursor-pointer ${
+          isSel
+            ? 'bg-amber-400/20 border-amber-300 shadow-md'
+            : 'bg-slate-950/80 border-slate-800 hover:border-amber-400/50'
+        }`;
+        btn.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <span class="font-rail font-bold text-xs ${isSel ? 'text-amber-300' : 'text-slate-400'}">STAGE ${lvl.id}</span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-900 text-sky-300 font-rail">${Object.values(lvl.nodes).filter(n => n.type === 'switch').length} SW</span>
+            </div>
+            <div class="font-rail font-bold text-xs sm:text-sm text-white leading-tight mb-1">${lvl.name}</div>
+            <div class="text-[10px] text-slate-400 leading-tight">${lvl.subtitle}</div>
+          </div>
+          <div class="mt-2 pt-1.5 border-t border-slate-800 flex justify-between items-center text-[10px] font-rail">
+            <span class="text-slate-500">BEST</span>
+            <span class="text-emerald-400 font-bold">${bestScores[idx] > 0 ? bestScores[idx] : '—'}</span>
+          </div>
+        `;
+        btn.addEventListener('click', () => {
+          selectedLevelIndex = idx;
+          document.getElementById('btn-play-selected').textContent = `START STAGE ${lvl.id} ►`;
+          renderLevelSelector();
+        });
+        btn.addEventListener('dblclick', () => loadLevel(idx));
+        grid.appendChild(btn);
+      });
+
+      const totalBest = bestScores.reduce((a, b) => a + b, 0);
+      document.getElementById('start-best-score').textContent = totalBest.toLocaleString();
+      document.getElementById('btn-play-selected').textContent = `START STAGE ${selectedLevelIndex + 1} ►`;
+    }
+
+    function triggerWin() {
+      gameState = 'WIN';
+      sfx.playWin();
+
+      const marginBonus = Math.max(100, (100 - rivalTrain.progressPct) * 12);
+      const efficiencyBonus = Math.max(0, (currentLevel.parSwitches + 3 - switchesUsed) * 60);
+      const speedBonus = Math.max(0, Math.round((35 - elapsedTime) * 15));
+      const finalScore = 1000 + marginBonus + efficiencyBonus + speedBonus;
+
+      if (finalScore > bestScores[selectedLevelIndex]) {
+        bestScores[selectedLevelIndex] = finalScore;
+      }
+
+      document.getElementById('hud-score').textContent = finalScore.toLocaleString();
+
+      const isFinal = selectedLevelIndex === LEVELS.length - 1;
+      document.getElementById('win-badge').textContent = isFinal
+        ? 'RAILWAY CHAMPION — ALL 5 STAGES CLEARED!'
+        : `STAGE ${currentLevel.id}/5 CLEARED!`;
+      document.getElementById('win-title').textContent = isFinal
+        ? 'MASTER DISPATCHER!'
+        : `${currentLevel.name.toUpperCase()} WON!`;
+      document.getElementById('win-time').textContent = `${elapsedTime.toFixed(1)}s`;
+      document.getElementById('win-switches').textContent = `${switchesUsed} (Par: ${currentLevel.parSwitches})`;
+      document.getElementById('win-margin').textContent = `+${marginBonus} pts`;
+      document.getElementById('win-score').textContent = finalScore.toLocaleString();
+
+      document.getElementById('btn-next-level').textContent = isFinal
+        ? 'STAGE SELECTOR ►'
+        : `STAGE ${currentLevel.id + 1} ►`;
+
+      document.getElementById('modal-win').classList.remove('hidden');
+    }
+
+    function triggerLose(title, reason) {
+      gameState = 'LOSE';
+      sfx.playLose();
+      document.getElementById('lose-title').textContent = title;
+      document.getElementById('lose-reason').textContent = reason;
+      document.getElementById('modal-lose').classList.remove('hidden');
+    }
+
+    // Event Listeners
+    document.getElementById('btn-play-selected').addEventListener('click', () => loadLevel(selectedLevelIndex));
+    document.getElementById('btn-restart').addEventListener('click', () => loadLevel(selectedLevelIndex));
+    document.getElementById('btn-win-replay').addEventListener('click', () => loadLevel(selectedLevelIndex));
+    document.getElementById('btn-lose-retry').addEventListener('click', () => loadLevel(selectedLevelIndex));
+
+    document.getElementById('btn-next-level').addEventListener('click', () => {
+      if (selectedLevelIndex < LEVELS.length - 1) {
+        loadLevel(selectedLevelIndex + 1);
+      } else {
+        document.getElementById('btn-stages').click();
+      }
+    });
+
+    document.getElementById('btn-stages').addEventListener('click', () => {
+      gameState = 'MENU';
+      renderLevelSelector();
+      document.getElementById('modal-win').classList.add('hidden');
+      document.getElementById('modal-lose').classList.add('hidden');
+      document.getElementById('modal-start').classList.remove('hidden');
+    });
+
+    document.getElementById('btn-lose-stages').addEventListener('click', () => {
+      document.getElementById('btn-stages').click();
+    });
+
+    document.getElementById('btn-pause').addEventListener('click', () => {
+      if (gameState === 'PLAYING') {
+        gameState = 'PAUSED';
+        document.getElementById('btn-pause').textContent = 'RESUME';
+      } else if (gameState === 'PAUSED') {
+        gameState = 'PLAYING';
+        document.getElementById('btn-pause').textContent = 'PAUSE';
+      }
+    });
+
+    document.getElementById('btn-mute').addEventListener('click', () => {
+      const muted = sfx.toggleMute();
+      document.getElementById('icon-sound-on').classList.toggle('hidden', muted);
+      document.getElementById('icon-sound-off').classList.toggle('hidden', !muted);
+    });
+
+    const boostBtn = document.getElementById('btn-boost');
+    boostBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); boostHeld = true; });
+    boostBtn.addEventListener('pointerup', () => { boostHeld = false; });
+    boostBtn.addEventListener('pointerleave', () => { boostHeld = false; });
+
+    // Canvas Click / Tap directly on Switch Junctions
+    canvas.addEventListener('pointerdown', (e) => {
+      if (gameState !== 'PLAYING' && gameState !== 'PAUSED') return;
+      const rect = canvas.getBoundingClientRect();
+      const clickX = e.clientX - rect.left;
+      const clickY = e.clientY - rect.top;
+
+      let closestSwitch = null;
+      let minDist = 42; // Generous touch hit radius in px
+      for (const node of Object.values(nodesMap)) {
+        if (node.type !== 'switch') continue;
+        const sx = node.nx * width;
+        const sy = node.ny * height;
+        const d = Math.hypot(clickX - sx, clickY - sy);
+        if (d < minDist) {
+          minDist = d;
+          closestSwitch = node;
+        }
+      }
+
+      if (closestSwitch) {
+        toggleSwitch(closestSwitch.id);
+      }
+    });
+
+    // Keyboard shortcuts (1-9 for switches, Space for boost, P for pause, R for restart)
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        boostHeld = true;
+      } else if (e.code === 'KeyP') {
+        document.getElementById('btn-pause').click();
+      } else if (e.code === 'KeyR' && gameState !== 'MENU') {
+        loadLevel(selectedLevelIndex);
+      } else if (e.key >= '1' && e.key <= '9') {
+        const num = parseInt(e.key, 10);
+        const sw = Object.values(nodesMap).find(n => n.type === 'switch' && n.switchNum === num);
+        if (sw) toggleSwitch(sw.id);
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'Space') {
+        boostHeld = false;
+      }
+    });
+
+    // =========================================================================
+    // 7. 2D RAILWAY & LOCOMOTIVE RENDERING ENGINE
+    // =========================================================================
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function drawTrackEdge(edge, isActiveBranch) {
+      const n1 = nodesMap[edge.from];
+      const n2 = nodesMap[edge.to];
+      const x1 = n1.nx * width;
+      const y1 = n1.ny * height;
+      const x2 = n2.nx * width;
+      const y2 = n2.ny * height;
+
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const len = Math.hypot(dx, dy);
+      const ang = Math.atan2(dy, dx);
+
+      ctx.save();
+      ctx.translate(x1, y1);
+      ctx.rotate(ang);
+
+      // Gravel ballast bed
+      ctx.strokeStyle = isActiveBranch ? 'rgba(51, 65, 85, 0.95)' : 'rgba(30, 41, 59, 0.55)';
+      ctx.lineWidth = 22;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(len, 0);
+      ctx.stroke();
+
+      // Wooden sleepers / railway ties
+      ctx.fillStyle = isActiveBranch ? '#78350f' : '#451a03';
+      const tieStep = 14;
+      for (let d = 8; d < len - 6; d += tieStep) {
+        ctx.fillRect(d - 2.5, -9, 5, 18);
+      }
+
+      // Parallel steel rails
+      ctx.strokeStyle = isActiveBranch ? '#e2e8f0' : '#64748b';
+      ctx.lineWidth = isActiveBranch ? 2.5 : 1.8;
+      ctx.beginPath();
+      ctx.moveTo(0, -5);
+      ctx.lineTo(len, -5);
+      ctx.moveTo(0, 5);
+      ctx.lineTo(len, 5);
+      ctx.stroke();
+
+      // Glowing directional chevrons on active switch branches
+      if (isActiveBranch && n1.type === 'switch') {
+        const pulseOffset = (performance.now() * 0.04) % 28;
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.2;
+        for (let d = 24 + pulseOffset; d < len - 22; d += 28) {
+          ctx.beginPath();
+          ctx.moveTo(d - 5, -4);
+          ctx.lineTo(d + 2, 0);
+          ctx.lineTo(d - 5, 4);
+          ctx.stroke();
+        }
+      }
+
+      ctx.restore();
+    }
+
+    function drawNodes() {
+      for (const node of Object.values(nodesMap)) {
+        const sx = node.nx * width;
+        const sy = node.ny * height;
+
+        if (node.type === 'bumper') {
+          // Red & White Dead-End Buffer Stop
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.fillStyle = '#ef4444';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          roundRect(ctx, -10, -14, 20, 28, 5);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#fecaca';
+          ctx.font = '700 9px "Chakra Petch", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('STOP', 0, 24);
+          ctx.restore();
+        } else if (node.type === 'finish') {
+          // Checkered Finish Terminal Platform
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.fillStyle = 'rgba(251, 191, 36, 0.25)';
+          ctx.beginPath();
+          ctx.arc(0, 0, 34, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Checkered banner box
+          roundRect(ctx, -18, -24, 36, 48, 8);
+          ctx.fillStyle = '#1e293b';
+          ctx.fill();
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+
+          // Checkered pattern inside
+          const sq = 7;
+          for (let r = 0; r < 5; r++) {
+            for (let c = 0; c < 4; c++) {
+              ctx.fillStyle = (r + c) % 2 === 0 ? '#ffffff' : '#0f172a';
+              ctx.fillRect(-14 + c * sq, -17 + r * sq, sq, sq);
+            }
+          }
+
+          ctx.fillStyle = '#fde047';
+          ctx.font = '700 11px "Chakra Petch", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(node.label || 'FINISH', 0, -31);
+          ctx.restore();
+        } else if (node.type === 'start_player' || node.type === 'start_rival') {
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.fillStyle = node.type === 'start_player' ? '#0284c7' : '#e11d48';
+          ctx.beginPath();
+          ctx.arc(0, 0, 12, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = '700 10px "Chakra Petch", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(node.label, 0, -18);
+          ctx.restore();
+        } else if (node.type === 'switch') {
+          // Interactive Switch Junction Control Hub
+          ctx.save();
+          ctx.translate(sx, sy);
+
+          const scale = 1 + node.pulse * 0.25;
+          ctx.scale(scale, scale);
+
+          // Outer glow ring
+          ctx.fillStyle = 'rgba(251, 191, 36, 0.25)';
+          ctx.beginPath();
+          ctx.arc(0, 0, 23, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Switch circular housing
+          ctx.fillStyle = '#0f172a';
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, 17, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // Switch number badge
+          ctx.fillStyle = '#fde047';
+          ctx.font = '700 14px "Chakra Petch", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`${node.switchNum}`, 0, 1);
+
+          // Direction pointer needle toward active outgoing edge
+          const activeEdge = edgesMap[node.outEdges[node.activeIndex]];
+          if (activeEdge) {
+            const targetNode = nodesMap[activeEdge.to];
+            const ang = Math.atan2(
+              (targetNode.ny - node.ny) * height,
+              (targetNode.nx - node.nx) * width
+            );
+            ctx.rotate(ang);
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath();
+            ctx.moveTo(25, 0);
+            ctx.lineTo(17, -5);
+            ctx.lineTo(17, 5);
+            ctx.closePath();
+            ctx.fill();
+          }
+
+          ctx.restore();
+        }
+      }
+    }
+
+    function drawLocomotive(train, isPlayer) {
+      ctx.save();
+      ctx.translate(train.x, train.y);
+      ctx.rotate(train.angle);
+
+      // Drop shadow
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+      roundRect(ctx, -20, -10, 42, 24, 6);
+      ctx.fill();
+
+      // Locomotive Chassis
+      ctx.fillStyle = train.color;
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2;
+      roundRect(ctx, -22, -11, 44, 22, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Racing Stripe & Roof Cabin
+      ctx.fillStyle = train.accent;
+      ctx.fillRect(-18, -4, 34, 8);
+
+      ctx.fillStyle = '#1e293b';
+      roundRect(ctx, -16, -8, 13, 16, 3);
+      ctx.fill();
+
+      // Front Cowcatcher & Headlight
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.moveTo(22, -8);
+      ctx.lineTo(27, 0);
+      ctx.lineTo(22, 8);
+      ctx.closePath();
+      ctx.fill();
+
+      // Headlight beam
+      ctx.fillStyle = isPlayer ? 'rgba(186, 230, 253, 0.35)' : 'rgba(254, 205, 211, 0.3)';
+      ctx.beginPath();
+      ctx.moveTo(25, -4);
+      ctx.lineTo(68, -18);
+      ctx.lineTo(68, 18);
+      ctx.lineTo(25, 4);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.restore();
+
+      // Floating Tag above train
+      ctx.save();
+      ctx.font = '700 10px "Chakra Petch", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = isPlayer ? '#7dd3fc' : '#fda4af';
+      ctx.fillText(isPlayer ? 'YOU' : 'RIVAL', train.x, train.y - 18);
+      ctx.restore();
+    }
+
+    function drawBlocker(b) {
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(b.angle);
+
+      // Yellow & Black Hazard Maintenance Car
+      ctx.fillStyle = '#eab308';
+      ctx.strokeStyle = '#1c1917';
+      ctx.lineWidth = 2;
+      roundRect(ctx, -15, -10, 30, 20, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      // Hazard diagonal stripes
+      ctx.fillStyle = '#1c1917';
+      ctx.fillRect(-8, -9, 5, 18);
+      ctx.fillRect(3, -9, 5, 18);
+
+      // Flashing amber beacon
+      const flash = Math.floor(performance.now() / 180) % 2 === 0;
+      ctx.fillStyle = flash ? '#ef4444' : '#fef08a';
+      ctx.beginPath();
+      ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function draw() {
+      // 1. Lush Valley / Yard Terrain Backdrop
+      const grad = ctx.createLinearGradient(0, 0, 0, height);
+      grad.addColorStop(0, '#143829');
+      grad.addColorStop(1, '#0c241b');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, width, height);
+
+      // Subtle topographical grid lines
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+      ctx.lineWidth = 1;
+      const gridStep = 48;
+      for (let gx = 0; gx < width; gx += gridStep) {
+        ctx.beginPath();
+        ctx.moveTo(gx, 0);
+        ctx.lineTo(gx, height);
+        ctx.stroke();
+      }
+      for (let gy = 0; gy < height; gy += gridStep) {
+        ctx.beginPath();
+        ctx.moveTo(0, gy);
+        ctx.lineTo(width, gy);
+        ctx.stroke();
+      }
+
+      // 2. Stage Description Banner at Top of Canvas
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.35)';
+      ctx.lineWidth = 1;
+      const bannerW = Math.min(width - 24, 680);
+      roundRect(ctx, width * 0.5 - bannerW * 0.5, 10, bannerW, 26, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#fef3c7';
+      ctx.font = '600 11px "Inter", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(currentLevel.description, width * 0.5, 23, bannerW - 20);
+      ctx.restore();
+
+      // 3. Determine which edges are currently active
+      const activeEdgeSet = new Set();
+      for (const node of Object.values(nodesMap)) {
+        if (node.type === 'switch') {
+          activeEdgeSet.add(node.outEdges[node.activeIndex]);
+        } else {
+          for (const e of getOutgoingEdges(node.id)) {
+            activeEdgeSet.add(e.id);
+          }
+        }
+      }
+
+      // Draw inactive edges first, then active edges on top
+      for (const edge of currentLevel.edges) {
+        if (!activeEdgeSet.has(edge.id)) {
+          drawTrackEdge(edge, false);
+        }
+      }
+      for (const edge of currentLevel.edges) {
+        if (activeEdgeSet.has(edge.id)) {
+          drawTrackEdge(edge, true);
+        }
+      }
+
+      // 4. Draw Junctions, Bumpers & Stations
+      drawNodes();
+
+      // 5. Draw Patrolling Blockers
+      for (const b of activeBlockers) {
+        drawBlocker(b);
+      }
+
+      // 6. Draw Steam Particles
+      for (const p of particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.alpha);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 7. Draw Locomotives
+      drawLocomotive(rivalTrain, false);
+      drawLocomotive(playerTrain, true);
+
+      // 8. Floating Switch Feedback Labels
+      for (const fl of floatingLabels) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, fl.life * 1.4);
+        ctx.font = '700 12px "Chakra Petch", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#0f172a';
+        ctx.fillText(fl.text, fl.nx * width + 1, fl.ny * height + 1);
+        ctx.fillStyle = fl.color;
+        ctx.fillText(fl.text, fl.nx * width, fl.ny * height);
+        ctx.restore();
+      }
+
+      // 9. Paused Overlay Indicator
+      if (gameState === 'PAUSED') {
+        ctx.save();
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+        ctx.fillRect(0, 0, width, height);
+        ctx.fillStyle = '#fde047';
+        ctx.font = '700 28px "Chakra Petch", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('PAUSED — CLICK SWITCHES TO PLAN YOUR ROUTE', width * 0.5, height * 0.5);
+        ctx.restore();
+      }
+    }
+
+    // =========================================================================
+    // 8. MAIN ANIMATION LOOP & BOOTSTRAP
+    // =========================================================================
+    let lastTime = 0;
+
+    function loop(timestamp) {
+      if (!lastTime) lastTime = timestamp;
+      const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+      lastTime = timestamp;
+
+      update(dt);
+      draw();
+
+      requestAnimationFrame(loop);
+    }
+
+    window.onload = function () {
+      resizeCanvas();
+      // Pre-load Stage 1 topology behind the start modal
+      loadLevel(0);
+      gameState = 'MENU';
+      document.getElementById('modal-start').classList.remove('hidden');
+      renderLevelSelector();
+      draw();
+      requestAnimationFrame(loop);
+    };
+  </script>
+</body>
+</html>

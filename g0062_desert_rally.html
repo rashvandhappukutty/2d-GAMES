@@ -1,0 +1,2086 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>G0062: Desert Rally</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,500;0,600;0,700;1,700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #1c130d;
+      color: #fdf6ec;
+      font-family: 'Inter', sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+      display: flex;
+      flex-direction: column;
+    }
+    .font-rally {
+      font-family: 'Chakra Petch', sans-serif;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    /* Custom subtle scrollbar for modal descriptions if needed */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(28, 19, 13, 0.5);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #d97706;
+      border-radius: 9999px;
+    }
+    @keyframes pulse-danger {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.65; transform: scale(1.03); }
+    }
+    .fuel-critical {
+      animation: pulse-danger 0.65s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="bg-stone-950 text-amber-50 select-none">
+
+  <!-- TOP HUD BAR -->
+  <header class="w-full bg-stone-900/95 border-b border-amber-700/40 px-3 py-2 sm:px-5 sm:py-2.5 flex flex-wrap items-center justify-between gap-2 z-20 shadow-lg shrink-0">
+    <!-- Brand & Stage Info -->
+    <div class="flex items-center gap-2.5">
+      <div class="bg-amber-600 text-stone-950 font-rally font-bold px-2.5 py-1 rounded-lg text-xs sm:text-sm tracking-wider shadow">
+        G0062
+      </div>
+      <div>
+        <h1 class="font-rally font-bold text-sm sm:text-lg leading-tight text-amber-400 tracking-wide">
+          DESERT RALLY
+        </h1>
+        <p id="hud-level-name" class="text-[11px] sm:text-xs text-amber-200/80 font-medium">
+          Level 1/5: Sunbaked Canyon
+        </p>
+      </div>
+    </div>
+
+    <!-- Center Metrics: Fuel Bar, Distance, Timer, Score -->
+    <div class="flex items-center gap-3 sm:gap-5 flex-1 justify-center max-w-2xl">
+      <!-- Fuel Gauge -->
+      <div id="hud-fuel-container" class="flex flex-col min-w-[125px] sm:min-w-[175px] bg-stone-950/90 border border-amber-800/50 rounded-xl px-2.5 py-1.5">
+        <div class="flex justify-between items-center text-[11px] sm:text-xs font-rally font-bold mb-1">
+          <span class="text-amber-300 flex items-center gap-1">
+            <svg class="w-3.5 h-3.5 text-amber-400" fill="currentColor" viewBox="0 0 24 24"><path d="M19.77 7.23l.01-.01-3.72-3.72L15 4.56l2.11 2.11c-.94.36-1.61 1.26-1.61 2.33 0 1.38 1.12 2.5 2.5 2.5.36 0 .69-.08 1-.21v7.21c0 .55-.45 1-1 1s-1-.45-1-1V14c0-1.1-.9-2-2-2h-1V5c0-1.1-.9-2-2-2H6c-1.1 0-2 .9-2 2v16h10v-7.5h1.5v5c0 1.38 1.12 2.5 2.5 2.5s2.5-1.12 2.5-2.5V9c0-.69-.28-1.32-.73-1.77zM12 10H6V5h6v5z"/></svg>
+            FUEL
+          </span>
+          <span id="hud-fuel-text" class="text-emerald-400">100 / 100 L</span>
+        </div>
+        <div class="w-full h-2.5 bg-stone-800 rounded-full overflow-hidden p-0.5">
+          <div id="hud-fuel-bar" class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-lime-400 transition-all duration-100" style="width: 100%;"></div>
+        </div>
+      </div>
+
+      <!-- Progress / Distance -->
+      <div class="hidden md:flex flex-col min-w-[130px] bg-stone-950/90 border border-amber-800/50 rounded-xl px-2.5 py-1.5">
+        <div class="flex justify-between items-center text-xs font-rally font-bold mb-1">
+          <span class="text-amber-300">STAGE</span>
+          <span id="hud-dist-text" class="text-amber-100">0%</span>
+        </div>
+        <div class="w-full h-2.5 bg-stone-800 rounded-full overflow-hidden p-0.5">
+          <div id="hud-dist-bar" class="h-full rounded-full bg-gradient-to-r from-amber-500 to-orange-400 transition-all duration-100" style="width: 0%;"></div>
+        </div>
+      </div>
+
+      <!-- Timer & Score Pill -->
+      <div class="flex items-center gap-2 sm:gap-3 bg-stone-950/90 border border-amber-800/50 rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-rally">
+        <div>
+          <span class="text-stone-400 text-[10px] block leading-none">TIME</span>
+          <span id="hud-timer" class="font-bold text-amber-100">00.0s</span>
+        </div>
+        <div class="h-6 w-px bg-stone-800"></div>
+        <div>
+          <span class="text-stone-400 text-[10px] block leading-none">SCORE</span>
+          <span id="hud-score" class="font-bold text-amber-400">0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Action Controls (Briefing, Sound, Restart) -->
+    <div class="flex items-center gap-1.5 sm:gap-2">
+      <button id="btn-stages" title="Select Stage / Briefing" class="px-2.5 py-1.5 rounded-xl bg-stone-800 hover:bg-stone-700 active:scale-95 border border-amber-700/40 text-amber-200 text-xs font-rally font-bold transition flex items-center gap-1 cursor-pointer">
+        <span>STAGES</span>
+      </button>
+      <button id="btn-mute" title="Toggle Audio" class="p-2 rounded-xl bg-stone-800 hover:bg-stone-700 active:scale-95 border border-amber-700/40 text-amber-200 transition cursor-pointer">
+        <svg id="icon-sound-on" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/></svg>
+        <svg id="icon-sound-off" class="w-4 h-4 hidden text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/></svg>
+      </button>
+      <button id="btn-restart" title="Restart Current Level (R)" class="px-2.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 active:scale-95 text-stone-950 text-xs font-rally font-bold transition flex items-center gap-1 shadow cursor-pointer">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+        <span class="hidden sm:inline">RESTART</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN CANVAS VIEWPORT -->
+  <main id="canvas-wrapper" class="relative flex-1 w-full overflow-hidden bg-amber-950">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- ON-SCREEN TOUCH / MOUSE CONTROLS FOR MOBILE & TABLET -->
+    <div id="touch-controls" class="pointer-events-none absolute inset-x-0 bottom-3 px-4 flex justify-between items-end z-10 sm:opacity-80 hover:opacity-100 transition-opacity">
+      <!-- Left / Right Steering -->
+      <div class="pointer-events-auto flex gap-2.5">
+        <button id="ctrl-left" class="w-14 h-14 sm:w-12 sm:h-12 rounded-2xl bg-stone-900/80 border-2 border-amber-500/50 active:bg-amber-500 active:text-stone-950 text-amber-200 flex items-center justify-center shadow-lg backdrop-blur-sm">
+          <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+        </button>
+        <button id="ctrl-right" class="w-14 h-14 sm:w-12 sm:h-12 rounded-2xl bg-stone-900/80 border-2 border-amber-500/50 active:bg-amber-500 active:text-stone-950 text-amber-200 flex items-center justify-center shadow-lg backdrop-blur-sm">
+          <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+        </button>
+      </div>
+
+      <!-- Throttle / Brake Pedals -->
+      <div class="pointer-events-auto flex gap-2.5">
+        <button id="ctrl-brake" class="px-3.5 h-14 sm:h-12 rounded-2xl bg-stone-900/80 border-2 border-sky-400/50 active:bg-sky-500 active:text-stone-950 text-sky-300 font-rally font-bold text-xs flex flex-col items-center justify-center shadow-lg backdrop-blur-sm">
+          <span>COAST</span>
+          <span class="text-[10px] opacity-80">SAVE FUEL</span>
+        </button>
+        <button id="ctrl-accel" class="px-4 h-14 sm:h-12 rounded-2xl bg-stone-900/80 border-2 border-emerald-400/60 active:bg-emerald-500 active:text-stone-950 text-emerald-300 font-rally font-bold text-xs flex flex-col items-center justify-center shadow-lg backdrop-blur-sm">
+          <span>TURBO</span>
+          <span class="text-[10px] opacity-80">HIGH BURN</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- MODAL OVERLAY: START BRIEFING / LEVEL SELECTOR -->
+    <div id="modal-start" class="absolute inset-0 bg-stone-950/85 backdrop-blur-md flex items-center justify-center p-4 z-30">
+      <div class="bg-stone-900 border-2 border-amber-600/60 rounded-3xl max-w-2xl w-full p-5 sm:p-7 shadow-2xl max-h-[92vh] overflow-y-auto">
+        <div class="flex items-center justify-between gap-3 mb-3">
+          <div>
+            <span class="inline-block bg-amber-500/20 border border-amber-500/40 text-amber-300 font-rally text-xs font-bold px-2.5 py-0.5 rounded-full mb-1">
+              RACING • RESOURCE STRATEGY • 5 STAGES
+            </span>
+            <h2 class="font-rally text-2xl sm:text-4xl font-bold text-amber-400 tracking-wide">
+              G0062: DESERT RALLY
+            </h2>
+          </div>
+          <div class="hidden sm:flex flex-col items-end text-right text-xs text-stone-400 font-rally">
+            <span>DIFFICULTY: <strong class="text-amber-300">MEDIUM</strong></span>
+            <span>BEST SCORE: <strong id="start-best-score" class="text-emerald-400">0</strong></span>
+          </div>
+        </div>
+
+        <p class="text-stone-300 text-xs sm:text-sm leading-relaxed mb-4">
+          Navigate treacherous desert canyons and dunes with a <strong class="text-amber-300">strictly limited fuel tank</strong>. Read ahead at route forks: take <strong class="text-rose-300">Short Canyon Shortcuts</strong> to save fuel if you can dodge hazards, or swing onto <strong class="text-emerald-300">Longer Oasis Trails</strong> to scavenge fuel canisters and trigger environmental switches!
+        </p>
+
+        <!-- Controls & Mechanics Legend -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-5 text-xs">
+          <div class="bg-stone-950/80 border border-stone-800 rounded-2xl p-3">
+            <div class="font-rally font-bold text-amber-400 mb-1">STEER & THROTTLE</div>
+            <p class="text-stone-300 leading-snug"><strong class="text-white">A/D or ◄/►</strong> to steer forks. <strong class="text-emerald-400">W/▲</strong> boosts speed (2x fuel burn). <strong class="text-sky-400">S/▼</strong> coasts (0.45x fuel burn).</p>
+          </div>
+          <div class="bg-stone-950/80 border border-stone-800 rounded-2xl p-3">
+            <div class="font-rally font-bold text-emerald-400 mb-1">ROUTE FORKS</div>
+            <p class="text-stone-300 leading-snug"><strong class="text-amber-200">Short Paths</strong> save distance but pack rocks & quicksand. <strong class="text-emerald-300">Long Paths</strong> hold Fuel Jerrycans (+Fuel).</p>
+          </div>
+          <div class="bg-stone-950/80 border border-stone-800 rounded-2xl p-3">
+            <div class="font-rally font-bold text-cyan-400 mb-1">SOLAR SWITCHES</div>
+            <p class="text-stone-300 leading-snug">Drive over <strong class="text-cyan-300">Cyan Solar Plates</strong> to unlock laser-gated shortcuts & Oasis Refuel Pads ahead!</p>
+          </div>
+        </div>
+
+        <!-- 5 Level Selector Cards -->
+        <div class="mb-5">
+          <div class="flex justify-between items-center mb-2">
+            <h3 class="font-rally font-bold text-sm text-amber-300 uppercase tracking-wider">Select Rally Stage (All 5 Playable)</h3>
+            <span class="text-[11px] text-stone-400">Click any stage to launch</span>
+          </div>
+          <div id="level-grid" class="grid grid-cols-1 sm:grid-cols-5 gap-2">
+            <!-- Populated via JS -->
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 border-t border-stone-800">
+          <div class="text-xs text-stone-400">
+            Tip: Colliding with boulders damages your hull and spills fuel!
+          </div>
+          <button id="btn-play-selected" class="w-full sm:w-auto px-7 py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 active:scale-95 text-stone-950 font-rally font-bold text-base tracking-wide shadow-lg shadow-amber-600/20 transition cursor-pointer">
+            START STAGE 1 ►
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL OVERLAY: STAGE COMPLETE -->
+    <div id="modal-win" class="hidden absolute inset-0 bg-stone-950/85 backdrop-blur-md flex items-center justify-center p-4 z-30">
+      <div class="bg-stone-900 border-2 border-emerald-500/60 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl">
+        <div class="w-16 h-16 mx-auto mb-3 rounded-2xl bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center text-emerald-400">
+          <svg class="w-9 h-9" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        </div>
+        <span id="win-badge" class="inline-block bg-emerald-500/20 text-emerald-300 font-rally text-xs font-bold px-3 py-0.5 rounded-full mb-1">
+          STAGE 1 CLEARED!
+        </span>
+        <h2 id="win-title" class="font-rally text-2xl sm:text-3xl font-bold text-white mb-2">
+          FINISH LINE REACHED
+        </h2>
+        <p id="win-subtitle" class="text-stone-300 text-xs sm:text-sm mb-5">
+          Masterful fuel pacing across the canyon forks!
+        </p>
+
+        <div class="bg-stone-950/90 border border-stone-800 rounded-2xl p-4 mb-5 space-y-2 text-sm font-rally">
+          <div class="flex justify-between">
+            <span class="text-stone-400">FUEL REMAINING:</span>
+            <span id="win-fuel" class="text-emerald-400 font-bold">42.5 L (+850 pts)</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-stone-400">STAGE TIME:</span>
+            <span id="win-time" class="text-amber-200 font-bold">28.4s</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-stone-400">PICKUPS & SWITCHES:</span>
+            <span id="win-bonus" class="text-cyan-300 font-bold">+400 pts</span>
+          </div>
+          <div class="h-px bg-stone-800 my-1"></div>
+          <div class="flex justify-between text-base">
+            <span class="text-amber-300 font-bold">STAGE SCORE:</span>
+            <span id="win-score" class="text-amber-400 font-bold">1,850</span>
+          </div>
+        </div>
+
+        <div class="flex gap-2.5">
+          <button id="btn-win-replay" class="flex-1 py-3 rounded-2xl bg-stone-800 hover:bg-stone-700 active:scale-95 text-amber-200 font-rally font-bold text-sm transition cursor-pointer">
+            REPLAY
+          </button>
+          <button id="btn-next-level" class="flex-[2] py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 active:scale-95 text-stone-950 font-rally font-bold text-sm sm:text-base shadow-lg transition cursor-pointer">
+            NEXT STAGE ►
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL OVERLAY: GAME OVER -->
+    <div id="modal-lose" class="hidden absolute inset-0 bg-stone-950/85 backdrop-blur-md flex items-center justify-center p-4 z-30">
+      <div class="bg-stone-900 border-2 border-rose-500/60 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl">
+        <div class="w-16 h-16 mx-auto mb-3 rounded-2xl bg-rose-500/20 border border-rose-400/50 flex items-center justify-center text-rose-400">
+          <svg class="w-9 h-9" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+        </div>
+        <span class="inline-block bg-rose-500/20 text-rose-300 font-rally text-xs font-bold px-3 py-0.5 rounded-full mb-1">
+          RALLY HALTED
+        </span>
+        <h2 id="lose-title" class="font-rally text-2xl sm:text-3xl font-bold text-white mb-2">
+          OUT OF FUEL!
+        </h2>
+        <p id="lose-reason" class="text-stone-300 text-xs sm:text-sm mb-5">
+          Your rally buggy ran dry in the deep dunes before reaching the checkpoint. Try coasting on straightaways or taking an Oasis Fuel route!
+        </p>
+
+        <div class="bg-stone-950/90 border border-stone-800 rounded-2xl p-3.5 mb-5 flex justify-around text-xs font-rally">
+          <div>
+            <span class="text-stone-400 block">STAGE PROGRESS</span>
+            <span id="lose-progress" class="text-amber-300 font-bold text-base">68%</span>
+          </div>
+          <div class="w-px bg-stone-800"></div>
+          <div>
+            <span class="text-stone-400 block">ELAPSED TIME</span>
+            <span id="lose-time" class="text-amber-100 font-bold text-base">21.3s</span>
+          </div>
+        </div>
+
+        <div class="flex gap-2.5">
+          <button id="btn-lose-stages" class="flex-1 py-3 rounded-2xl bg-stone-800 hover:bg-stone-700 active:scale-95 text-stone-200 font-rally font-bold text-sm transition cursor-pointer">
+            STAGES
+          </button>
+          <button id="btn-lose-retry" class="flex-[2] py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 active:scale-95 text-stone-950 font-rally font-bold text-sm sm:text-base shadow-lg transition cursor-pointer">
+            RESTART STAGE ↻
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    /**
+     * G0062: DESERT RALLY
+     * Single-file 2D HTML5 Canvas Racing & Fuel Management Game
+     * Features:
+     * - 5 Distinct Progressive Levels with Branching Desert Routes
+     * - Dynamic Track Spline / Fork Topology (2-way & 3-way splits)
+     * - Resource Strategy: Fuel Tank Cap, Acceleration vs. Coasting, Jerrycans, Oasis Refuel Zones
+     * - Environmental Switches (Cyan Solar Plates) unlocking Laser Shortcut Gates
+     * - Hazards: Boulders, Cacti, Quicksand (high fuel drag), Dust Devils, Crosswinds
+     * - Procedural Web Audio API Sound Effects & Engine Synthesizer
+     */
+
+    // =========================================================================
+    // 1. PROCEDURAL WEB AUDIO ENGINE (Zero External Dependencies)
+    // =========================================================================
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.engineOsc = null;
+        this.engineGain = null;
+        this.initialized = false;
+      }
+
+      init() {
+        if (this.initialized) return;
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+          // Continuous low rumble for rally engine
+          this.engineOsc = this.ctx.createOscillator();
+          this.engineGain = this.ctx.createGain();
+          const filter = this.ctx.createBiquadFilter();
+
+          this.engineOsc.type = 'sawtooth';
+          this.engineOsc.frequency.value = 55;
+          filter.type = 'lowpass';
+          filter.frequency.value = 180;
+
+          this.engineGain.gain.value = 0.0;
+          this.engineOsc.connect(filter);
+          filter.connect(this.engineGain);
+          this.engineGain.connect(this.ctx.destination);
+          this.engineOsc.start();
+          this.initialized = true;
+        } catch (e) {
+          console.warn('Web Audio not supported:', e);
+        }
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        if (this.muted && this.engineGain && this.ctx) {
+          this.engineGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
+        }
+        return this.muted;
+      }
+
+      updateEngine(speedRatio, isPlaying) {
+        if (!this.initialized || !this.ctx || !this.engineGain) return;
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+        if (this.muted || !isPlaying) {
+          this.engineGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08);
+          return;
+        }
+        const targetFreq = 48 + speedRatio * 75;
+        const targetGain = 0.025 + speedRatio * 0.035;
+        this.engineOsc.frequency.setTargetAtTime(targetFreq, this.ctx.currentTime, 0.06);
+        this.engineGain.gain.setTargetAtTime(targetGain, this.ctx.currentTime, 0.06);
+      }
+
+      playTone(freq, type, duration, vol = 0.15, slideFreq = null) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideFreq) {
+          osc.frequency.exponentialRampToValueAtTime(slideFreq, now + duration);
+        }
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      }
+
+      playFuel() {
+        this.playTone(520, 'triangle', 0.12, 0.18, 780);
+        setTimeout(() => this.playTone(780, 'sine', 0.18, 0.16, 1040), 75);
+      }
+
+      playBoost() {
+        this.playTone(220, 'sawtooth', 0.25, 0.14, 580);
+      }
+
+      playSwitch() {
+        this.playTone(340, 'square', 0.1, 0.14, 510);
+        setTimeout(() => this.playTone(680, 'triangle', 0.22, 0.16, 880), 80);
+      }
+
+      playCrash() {
+        this.playTone(130, 'sawtooth', 0.28, 0.24, 42);
+        this.playTone(90, 'square', 0.22, 0.18, 35);
+      }
+
+      playWin() {
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((n, idx) => {
+          setTimeout(() => this.playTone(n, 'triangle', 0.26, 0.18), idx * 100);
+        });
+      }
+
+      playLose() {
+        const notes = [330, 293.66, 246.94, 196];
+        notes.forEach((n, idx) => {
+          setTimeout(() => this.playTone(n, 'sawtooth', 0.28, 0.15), idx * 130);
+        });
+      }
+    }
+
+    const sfx = new SoundEngine();
+
+    // =========================================================================
+    // 2. FIVE PROGRESSIVE STAGE DEFINITIONS
+    // =========================================================================
+    // Coordinate System:
+    // Track runs from y = 0 (Start) up to y = length (Finish).
+    // Lateral x is normalized in [-1.0, +1.0] where 0 is screen center, mapped cleanly to canvas width.
+    const LEVELS = [
+      {
+        id: 1,
+        name: "Sunbaked Canyon",
+        subtitle: "Guided Starter Stage",
+        theme: "canyon",
+        length: 5400,
+        maxFuel: 100,
+        startFuel: 100,
+        baseBurn: 3.1, // Liters per second at cruise
+        windX: 0,
+        description: "Learn fuel pacing & route forks. Short rocky cuts save fuel; long oasis bends hold fuel cans.",
+        tutorialHints: [
+          { y: 260, text: "HOLD [W / ▲] FOR TURBO SPEED — OR [S / ▼] TO COAST & SAVE FUEL" },
+          { y: 1150, text: "FORK AHEAD! LEFT = SHORT & ROCKY | RIGHT = LONGER + FUEL CAN" },
+          { y: 3150, text: "WATCH YOUR FUEL GAUGE! GRAB JERRYCANS IF RUNNING LOW" }
+        ],
+        // Fork segments define where the single road splits into 2 or 3 branches
+        forks: [
+          {
+            startY: 1300,
+            endY: 2600,
+            labelLeft: "SHORT CUT (ROCKS)",
+            labelRight: "OASIS LOOP (+FUEL)",
+            branches: [
+              { id: 'L', centerX: -0.44, width: 0.34, fuelBonusNote: false },
+              { id: 'R', centerX: 0.44, width: 0.40, fuelBonusNote: true }
+            ]
+          },
+          {
+            startY: 3300,
+            endY: 4750,
+            labelLeft: "SAFE TRAIL (+FUEL)",
+            labelRight: "CANYON RIDGE (FAST)",
+            branches: [
+              { id: 'L', centerX: -0.45, width: 0.40, fuelBonusNote: true },
+              { id: 'R', centerX: 0.45, width: 0.33, fuelBonusNote: false }
+            ]
+          }
+        ],
+        items: [
+          // Main road intro pickup
+          { type: 'fuel', x: 0.15, y: 780, amount: 18 },
+          // Fork 1 Left (Short & Risky)
+          { type: 'rock', x: -0.50, y: 1620, r: 24 },
+          { type: 'rock', x: -0.36, y: 1960, r: 22 },
+          { type: 'boost', x: -0.44, y: 2260 },
+          // Fork 1 Right (Longer & Safe + Fuel)
+          { type: 'fuel', x: 0.44, y: 1750, amount: 28 },
+          { type: 'cactus', x: 0.56, y: 2150, r: 18 },
+          { type: 'fuel', x: 0.38, y: 2380, amount: 22 },
+          // Mid straightaway
+          { type: 'rock', x: -0.12, y: 2920, r: 22 },
+          // Fork 2 Left (Safe + Fuel)
+          { type: 'fuel', x: -0.45, y: 3720, amount: 30 },
+          { type: 'boost', x: -0.45, y: 4220 },
+          // Fork 2 Right (Short Ridge)
+          { type: 'rock', x: 0.38, y: 3680, r: 24 },
+          { type: 'rock', x: 0.52, y: 4050, r: 24 },
+          { type: 'rock', x: 0.42, y: 4400, r: 22 }
+        ]
+      },
+      {
+        id: 2,
+        name: "Mirage Switchbacks",
+        subtitle: "Solar Switches & Strict Fuel Cap",
+        theme: "mirage",
+        length: 6200,
+        maxFuel: 75, // Strict cap!
+        startFuel: 75,
+        baseBurn: 3.25,
+        windX: 0,
+        description: "Strict 75L tank cap! Hit Cyan Solar Switches to unlock laser-gated shortcuts and Oasis Refuel Pads.",
+        tutorialHints: [
+          { y: 320, text: "STRICT 75L TANK CAP! HIT THE CYAN SOLAR PLATE TO OPEN GATES AHEAD" },
+          { y: 2650, text: "SOLAR SWITCHES UNLOCK SHORTCUTS & REFUEL PADS ON LATER FORKS" }
+        ],
+        forks: [
+          {
+            startY: 1100,
+            endY: 2350,
+            labelLeft: "SWITCH ROUTE (CYAN)",
+            labelRight: "DIRECT CANYON",
+            branches: [
+              { id: 'L', centerX: -0.45, width: 0.38 },
+              { id: 'R', centerX: 0.45, width: 0.35 }
+            ]
+          },
+          {
+            startY: 2950,
+            endY: 4350,
+            labelLeft: "SANDY DETOUR (+FUEL)",
+            labelRight: "GATED SHORTCUT",
+            branches: [
+              { id: 'L', centerX: -0.46, width: 0.40 },
+              { id: 'R', centerX: 0.44, width: 0.36 }
+            ]
+          },
+          {
+            startY: 4750,
+            endY: 5750,
+            labelLeft: "OASIS GATE",
+            labelRight: "BOULDER ALLEY",
+            branches: [
+              { id: 'L', centerX: -0.44, width: 0.38 },
+              { id: 'R', centerX: 0.44, width: 0.34 }
+            ]
+          }
+        ],
+        items: [
+          // Intro switch A
+          { type: 'switch', x: -0.22, y: 740, gateId: 'G1', label: 'GATE 1' },
+          { type: 'rock', x: 0.22, y: 740, r: 22 },
+          // Fork 1
+          { type: 'switch', x: -0.45, y: 1550, gateId: 'G2', label: 'GATE 2' },
+          { type: 'fuel', x: -0.45, y: 1980, amount: 24 },
+          { type: 'rock', x: 0.39, y: 1500, r: 23 },
+          { type: 'boost', x: 0.48, y: 1920 },
+          // Fork 2: Right branch has Gate G1!
+          { type: 'gate', x: 0.44, y: 3180, width: 0.36, gateId: 'G1', label: 'GATE 1' },
+          { type: 'boost', x: 0.44, y: 3620 },
+          { type: 'fuel', x: 0.44, y: 4020, amount: 22 },
+          // Fork 2 Left: Detour with fuel & switch G2 backup
+          { type: 'fuel', x: -0.48, y: 3450, amount: 26 },
+          { type: 'cactus', x: -0.38, y: 3850, r: 19 },
+          { type: 'switch', x: -0.48, y: 4100, gateId: 'G2', label: 'GATE 2' },
+          // Fork 3: Left branch has Gate G2 + Oasis Refuel
+          { type: 'gate', x: -0.44, y: 4950, width: 0.38, gateId: 'G2', label: 'GATE 2' },
+          { type: 'oasis', x: -0.44, y: 5350, amount: 35 },
+          // Fork 3 Right: Boulder Alley
+          { type: 'rock', x: 0.37, y: 5020, r: 24 },
+          { type: 'rock', x: 0.51, y: 5300, r: 24 },
+          { type: 'fuel', x: 0.44, y: 5560, amount: 18 }
+        ]
+      },
+      {
+        id: 3,
+        name: "Scorpion Dunes",
+        subtitle: "Triple Forks & Quicksand",
+        theme: "dunes",
+        length: 7000,
+        maxFuel: 80,
+        startFuel: 80,
+        baseBurn: 3.4,
+        windX: 0,
+        description: "Three-way dune splits and deep quicksand pits that double fuel burn if you get bogged down!",
+        tutorialHints: [
+          { y: 300, text: "QUICKSAND PITS SLOW YOU DOWN & SPIKE FUEL BURN — STEER AROUND!" },
+          { y: 1550, text: "3-WAY DUNE FORK! CHOOSE LEFT, CENTER, OR RIGHT ROUTE" }
+        ],
+        forks: [
+          {
+            startY: 1750,
+            endY: 3350,
+            labelLeft: "WEST DUNE (+FUEL)",
+            labelCenter: "CENTER QUICKSAND",
+            labelRight: "EAST SWITCH",
+            branches: [
+              { id: 'L', centerX: -0.58, width: 0.30 },
+              { id: 'C', centerX: 0.0, width: 0.30 },
+              { id: 'R', centerX: 0.58, width: 0.30 }
+            ]
+          },
+          {
+            startY: 3950,
+            endY: 5450,
+            labelLeft: "SCORPION PASS",
+            labelRight: "GATED OASIS",
+            branches: [
+              { id: 'L', centerX: -0.46, width: 0.38 },
+              { id: 'R', centerX: 0.46, width: 0.38 }
+            ]
+          },
+          {
+            startY: 5800,
+            endY: 6650,
+            labelLeft: "DUNE CREST",
+            labelRight: "FUEL CACHE",
+            branches: [
+              { id: 'L', centerX: -0.44, width: 0.34 },
+              { id: 'R', centerX: 0.44, width: 0.38 }
+            ]
+          }
+        ],
+        items: [
+          { type: 'quicksand', x: -0.18, y: 780, r: 44 },
+          { type: 'fuel', x: 0.22, y: 920, amount: 20 },
+          { type: 'quicksand', x: 0.15, y: 1320, r: 42 },
+          // Triple Fork Left
+          { type: 'fuel', x: -0.58, y: 2150, amount: 26 },
+          { type: 'cactus', x: -0.64, y: 2600, r: 18 },
+          { type: 'fuel', x: -0.54, y: 2980, amount: 20 },
+          // Triple Fork Center (Fastest line if dodging quicksand)
+          { type: 'quicksand', x: -0.05, y: 2180, r: 38 },
+          { type: 'boost', x: 0.04, y: 2580 },
+          { type: 'quicksand', x: 0.05, y: 2960, r: 38 },
+          // Triple Fork Right (Switch + Boost)
+          { type: 'switch', x: 0.58, y: 2220, gateId: 'G3', label: 'OASIS GATE' },
+          { type: 'rock', x: 0.53, y: 2680, r: 21 },
+          { type: 'boost', x: 0.61, y: 3020 },
+          // Mid section
+          { type: 'fuel', x: 0.0, y: 3620, amount: 20 },
+          // Fork 2 Left
+          { type: 'rock', x: -0.52, y: 4280, r: 24 },
+          { type: 'quicksand', x: -0.40, y: 4720, r: 40 },
+          { type: 'fuel', x: -0.48, y: 5140, amount: 28 },
+          // Fork 2 Right (Gated Oasis)
+          { type: 'gate', x: 0.46, y: 4180, width: 0.38, gateId: 'G3', label: 'OASIS GATE' },
+          { type: 'oasis', x: 0.46, y: 4680, amount: 42 },
+          { type: 'boost', x: 0.46, y: 5120 },
+          // Fork 3
+          { type: 'boost', x: -0.44, y: 6150 },
+          { type: 'rock', x: 0.39, y: 6060, r: 22 },
+          { type: 'fuel', x: 0.48, y: 6360, amount: 24 }
+        ]
+      },
+      {
+        id: 4,
+        name: "Dust Devil Basin",
+        subtitle: "Crosswinds & Whirlwinds",
+        theme: "storm",
+        length: 7600,
+        maxFuel: 82,
+        startFuel: 82,
+        baseBurn: 3.5,
+        windX: 0.22, // Steady desert crosswind pushing right!
+        description: "Gusting crosswinds push your buggy laterally while roaming Dust Devils swirl across open flats.",
+        tutorialHints: [
+          { y: 320, text: "DESERT CROSSWIND PUSHES RIGHT! COUNTER-STEER & WATCH DUST DEVILS" }
+        ],
+        forks: [
+          {
+            startY: 1200,
+            endY: 2600,
+            labelLeft: "WINDWARD RIDGE",
+            labelRight: "SHELTERED GULLY",
+            branches: [
+              { id: 'L', centerX: -0.46, width: 0.36 },
+              { id: 'R', centerX: 0.46, width: 0.38 }
+            ]
+          },
+          {
+            startY: 3150,
+            endY: 4750,
+            labelLeft: "SWITCH PLATE A",
+            labelCenter: "WHIRLWIND RUN",
+            labelRight: "FUEL VALLEY",
+            branches: [
+              { id: 'L', centerX: -0.58, width: 0.30 },
+              { id: 'C', centerX: 0.0, width: 0.30 },
+              { id: 'R', centerX: 0.58, width: 0.30 }
+            ]
+          },
+          {
+            startY: 5300,
+            endY: 6950,
+            labelLeft: "GATED EXPRESS",
+            labelRight: "SANDSTORM LOOP",
+            branches: [
+              { id: 'L', centerX: -0.45, width: 0.38 },
+              { id: 'R', centerX: 0.45, width: 0.38 }
+            ]
+          }
+        ],
+        items: [
+          { type: 'dustdevil', x: 0.0, y: 820, r: 34, vx: 0.45, range: 0.32 },
+          // Fork 1
+          { type: 'boost', x: -0.46, y: 1620 },
+          { type: 'dustdevil', x: -0.46, y: 2100, r: 30, vx: 0.35, range: 0.14 },
+          { type: 'fuel', x: 0.46, y: 1650, amount: 26 },
+          { type: 'rock', x: 0.40, y: 2050, r: 23 },
+          { type: 'fuel', x: 0.52, y: 2350, amount: 20 },
+          // Mid straight
+          { type: 'switch', x: -0.25, y: 2880, gateId: 'G4A', label: 'STORM GATE' },
+          { type: 'dustdevil', x: 0.15, y: 2880, r: 34, vx: -0.5, range: 0.25 },
+          // Fork 2 (Triple)
+          { type: 'switch', x: -0.58, y: 3650, gateId: 'G4B', label: 'EXPRESS GATE' },
+          { type: 'fuel', x: -0.58, y: 4250, amount: 24 },
+          { type: 'dustdevil', x: 0.0, y: 3750, r: 32, vx: 0.4, range: 0.12 },
+          { type: 'boost', x: 0.0, y: 4250 },
+          { type: 'fuel', x: 0.58, y: 3650, amount: 28 },
+          { type: 'quicksand', x: 0.58, y: 4180, r: 36 },
+          { type: 'fuel', x: 0.58, y: 4520, amount: 20 },
+          // Fork 3
+          { type: 'gate', x: -0.45, y: 5520, width: 0.38, gateId: 'G4B', label: 'EXPRESS GATE' },
+          { type: 'oasis', x: -0.45, y: 6020, amount: 40 },
+          { type: 'boost', x: -0.45, y: 6520 },
+          { type: 'dustdevil', x: 0.45, y: 5750, r: 34, vx: -0.45, range: 0.15 },
+          { type: 'fuel', x: 0.45, y: 6180, amount: 28 },
+          { type: 'rock', x: 0.38, y: 6600, r: 24 }
+        ]
+      },
+      {
+        id: 5,
+        name: "Grand Sahara Crucible",
+        subtitle: "Master Endurance Rally",
+        theme: "crucible",
+        length: 8600,
+        maxFuel: 85,
+        startFuel: 85,
+        baseBurn: 3.65,
+        windX: -0.18,
+        description: "The ultimate desert rally test: chained solar switches, triple route forks, quicksand, and dust devils!",
+        tutorialHints: [
+          { y: 300, text: "FINAL STAGE: CHAIN SOLAR SWITCHES & MANAGE EVERY DROP OF FUEL!" }
+        ],
+        forks: [
+          {
+            startY: 1150,
+            endY: 2550,
+            labelLeft: "SOLAR ALPHA",
+            labelRight: "FUEL TRAIL",
+            branches: [
+              { id: 'L', centerX: -0.46, width: 0.36 },
+              { id: 'R', centerX: 0.46, width: 0.38 }
+            ]
+          },
+          {
+            startY: 3050,
+            endY: 4650,
+            labelLeft: "QUICKSAND CUT",
+            labelCenter: "ALPHA GATE",
+            labelRight: "SOLAR BETA",
+            branches: [
+              { id: 'L', centerX: -0.58, width: 0.30 },
+              { id: 'C', centerX: 0.0, width: 0.30 },
+              { id: 'R', centerX: 0.58, width: 0.30 }
+            ]
+          },
+          {
+            startY: 5200,
+            endY: 6750,
+            labelLeft: "BETA OASIS",
+            labelRight: "DEVIL CANYON",
+            branches: [
+              { id: 'L', centerX: -0.46, width: 0.38 },
+              { id: 'R', centerX: 0.46, width: 0.36 }
+            ]
+          },
+          {
+            startY: 7150,
+            endY: 8150,
+            labelLeft: "FINAL SPRINT",
+            labelRight: "RESERVE TANK",
+            branches: [
+              { id: 'L', centerX: -0.44, width: 0.35 },
+              { id: 'R', centerX: 0.44, width: 0.38 }
+            ]
+          }
+        ],
+        items: [
+          { type: 'fuel', x: 0.0, y: 720, amount: 18 },
+          // Fork 1
+          { type: 'switch', x: -0.46, y: 1620, gateId: 'ALPHA', label: 'ALPHA' },
+          { type: 'rock', x: -0.40, y: 2080, r: 22 },
+          { type: 'fuel', x: 0.46, y: 1620, amount: 28 },
+          { type: 'cactus', x: 0.54, y: 2120, r: 19 },
+          // Fork 2 (Triple)
+          { type: 'quicksand', x: -0.58, y: 3520, r: 36 },
+          { type: 'fuel', x: -0.58, y: 4120, amount: 26 },
+          { type: 'gate', x: 0.0, y: 3320, width: 0.30, gateId: 'ALPHA', label: 'ALPHA' },
+          { type: 'boost', x: 0.0, y: 3820 },
+          { type: 'fuel', x: 0.0, y: 4280, amount: 24 },
+          { type: 'switch', x: 0.58, y: 3620, gateId: 'BETA', label: 'BETA' },
+          { type: 'dustdevil', x: 0.58, y: 4150, r: 30, vx: -0.35, range: 0.12 },
+          // Mid straight
+          { type: 'dustdevil', x: 0.0, y: 4920, r: 36, vx: 0.55, range: 0.35 },
+          // Fork 3
+          { type: 'gate', x: -0.46, y: 5420, width: 0.38, gateId: 'BETA', label: 'BETA' },
+          { type: 'oasis', x: -0.46, y: 5950, amount: 44 },
+          { type: 'boost', x: -0.46, y: 6420 },
+          { type: 'rock', x: 0.40, y: 5560, r: 24 },
+          { type: 'fuel', x: 0.48, y: 5980, amount: 30 },
+          { type: 'quicksand', x: 0.42, y: 6400, r: 38 },
+          // Fork 4
+          { type: 'boost', x: -0.44, y: 7520 },
+          { type: 'rock', x: -0.39, y: 7860, r: 22 },
+          { type: 'fuel', x: 0.44, y: 7550, amount: 26 },
+          { type: 'dustdevil', x: 0.44, y: 7900, r: 28, vx: 0.3, range: 0.12 }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 3. GAME ENGINE STATE & INITIALIZATION
+    // =========================================================================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const wrapper = document.getElementById('canvas-wrapper');
+
+    let width = 800;
+    let height = 600;
+
+    function resizeCanvas() {
+      const rect = wrapper.getBoundingClientRect();
+      width = rect.width;
+      height = rect.height;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    // Persistent progress in memory
+    let selectedLevelIndex = 0;
+    let bestScores = [0, 0, 0, 0, 0];
+
+    // Input state
+    const keys = {
+      left: false,
+      right: false,
+      up: false,
+      down: false
+    };
+
+    // Active gameplay state
+    let gameState = 'MENU'; // 'MENU' | 'PLAYING' | 'WIN' | 'LOSE'
+    let currentLevel = LEVELS[0];
+    let stageItems = [];
+    let unlockedGates = new Set();
+    let particles = [];
+    let floatingTexts = [];
+    let skidMarks = [];
+
+    const player = {
+      x: 0, // Normalized track coordinate [-1, 1]
+      y: 0, // Distance along track (0 to level.length)
+      vx: 0,
+      speed: 260,
+      fuel: 100,
+      maxFuel: 100,
+      heading: 0,
+      boostTimer: 0,
+      invulnTimer: 0,
+      offroadTimer: 0,
+      inQuicksand: false,
+      inOasis: false,
+      score: 0,
+      bonusScore: 0,
+      elapsedTime: 0
+    };
+
+    // =========================================================================
+    // 4. TRACK GEOMETRY & MULTI-ROUTE TOPOLOGY HELPERS
+    // =========================================================================
+    /**
+     * Returns an array of navigable road segments { centerX, halfWidth, label }
+     * at any longitudinal position `y` along the track.
+     */
+    function getRoadSegmentsAt(level, y) {
+      // Base single highway before start or after finish
+      if (y < 0 || y > level.length) {
+        return [{ centerX: 0, halfWidth: 0.30 }];
+      }
+
+      for (let i = 0; i < level.forks.length; i++) {
+        const f = level.forks[i];
+        const transitionLen = 260;
+        if (y >= f.startY - transitionLen && y <= f.endY + transitionLen) {
+          // Compute smooth blend factor t in [0, 1]
+          let t = 1;
+          if (y < f.startY) {
+            t = (y - (f.startY - transitionLen)) / transitionLen;
+          } else if (y > f.endY) {
+            t = 1 - (y - f.endY) / transitionLen;
+          }
+          // Smoothstep interpolation
+          t = Math.max(0, Math.min(1, t));
+          const smooth = t * t * (3 - 2 * t);
+
+          return f.branches.map(b => ({
+            centerX: b.centerX * smooth,
+            halfWidth: (0.30 * (1 - smooth)) + ((b.width * 0.5) * smooth),
+            id: b.id
+          }));
+        }
+      }
+
+      // Gentle S-curve meander on main single-track segments for visual dynamism
+      const meander = Math.sin(y * 0.0018) * 0.12;
+      return [{ centerX: meander, halfWidth: 0.28 }];
+    }
+
+    /**
+     * Checks whether the player's normalized X position lies inside any valid road branch at `y`.
+     */
+    function checkOnRoad(level, x, y) {
+      const segs = getRoadSegmentsAt(level, y);
+      let minDistToEdge = 999;
+      for (const s of segs) {
+        const dist = Math.abs(x - s.centerX);
+        if (dist <= s.halfWidth) {
+          return { onRoad: true, offset: dist / s.halfWidth };
+        }
+        minDistToEdge = Math.min(minDistToEdge, dist - s.halfWidth);
+      }
+      return { onRoad: false, overshoot: minDistToEdge };
+    }
+
+    // =========================================================================
+    // 5. LEVEL LOADING & RESET
+    // =========================================================================
+    function loadLevel(index) {
+      selectedLevelIndex = index;
+      currentLevel = LEVELS[index];
+      unlockedGates.clear();
+      particles = [];
+      floatingTexts = [];
+      skidMarks = [];
+
+      // Deep clone stage items so switches, fuel cans, and moving dust devils reset cleanly
+      stageItems = currentLevel.items.map(item => ({
+        ...item,
+        collected: false,
+        triggered: false,
+        baseX: item.x,
+        phase: Math.random() * Math.PI * 2
+      }));
+
+      player.x = 0;
+      player.y = 0;
+      player.vx = 0;
+      player.speed = 250;
+      player.maxFuel = currentLevel.maxFuel;
+      player.fuel = currentLevel.startFuel;
+      player.heading = 0;
+      player.boostTimer = 0;
+      player.invulnTimer = 0;
+      player.offroadTimer = 0;
+      player.inQuicksand = false;
+      player.inOasis = false;
+      player.score = 0;
+      player.bonusScore = 0;
+      player.elapsedTime = 0;
+
+      // Update Header HUD
+      document.getElementById('hud-level-name').textContent =
+        `Level ${currentLevel.id}/5: ${currentLevel.name}`;
+      updateHUD();
+
+      // Hide Modals
+      document.getElementById('modal-start').classList.add('hidden');
+      document.getElementById('modal-win').classList.add('hidden');
+      document.getElementById('modal-lose').classList.add('hidden');
+
+      gameState = 'PLAYING';
+      sfx.init();
+    }
+
+    // =========================================================================
+    // 6. UI & LEVEL SELECTOR WIRING
+    // =========================================================================
+    function renderLevelSelector() {
+      const grid = document.getElementById('level-grid');
+      grid.innerHTML = '';
+      LEVELS.forEach((lvl, idx) => {
+        const isSelected = idx === selectedLevelIndex;
+        const btn = document.createElement('button');
+        btn.className = `text-left p-2.5 rounded-2xl border transition flex flex-col justify-between cursor-pointer ${
+          isSelected
+            ? 'bg-amber-500/20 border-amber-400 shadow-md shadow-amber-500/10'
+            : 'bg-stone-950/80 border-stone-800 hover:border-amber-600/50'
+        }`;
+        btn.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <span class="font-rally font-bold text-xs ${isSelected ? 'text-amber-300' : 'text-stone-400'}">STAGE ${lvl.id}</span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-stone-900 text-emerald-400 font-rally">${lvl.maxFuel}L</span>
+            </div>
+            <div class="font-rally font-bold text-xs sm:text-sm text-white leading-tight mb-1">${lvl.name}</div>
+            <div class="text-[10px] text-stone-400 leading-tight">${lvl.subtitle}</div>
+          </div>
+          <div class="mt-2 pt-1.5 border-t border-stone-800/80 flex justify-between items-center text-[10px] font-rally">
+            <span class="text-stone-500">BEST</span>
+            <span class="text-amber-400 font-bold">${bestScores[idx] > 0 ? bestScores[idx] : '—'}</span>
+          </div>
+        `;
+        btn.addEventListener('click', () => {
+          selectedLevelIndex = idx;
+          document.getElementById('btn-play-selected').textContent = `START STAGE ${lvl.id} ►`;
+          renderLevelSelector();
+        });
+        btn.addEventListener('dblclick', () => loadLevel(idx));
+        grid.appendChild(btn);
+      });
+
+      const totalBest = bestScores.reduce((a, b) => a + b, 0);
+      document.getElementById('start-best-score').textContent = totalBest.toLocaleString();
+      document.getElementById('btn-play-selected').textContent = `START STAGE ${selectedLevelIndex + 1} ►`;
+    }
+
+    document.getElementById('btn-play-selected').addEventListener('click', () => {
+      loadLevel(selectedLevelIndex);
+    });
+
+    document.getElementById('btn-stages').addEventListener('click', () => {
+      gameState = 'MENU';
+      sfx.updateEngine(0, false);
+      renderLevelSelector();
+      document.getElementById('modal-win').classList.add('hidden');
+      document.getElementById('modal-lose').classList.add('hidden');
+      document.getElementById('modal-start').classList.remove('hidden');
+    });
+
+    document.getElementById('btn-restart').addEventListener('click', () => {
+      loadLevel(selectedLevelIndex);
+    });
+
+    document.getElementById('btn-lose-retry').addEventListener('click', () => {
+      loadLevel(selectedLevelIndex);
+    });
+
+    document.getElementById('btn-lose-stages').addEventListener('click', () => {
+      document.getElementById('btn-stages').click();
+    });
+
+    document.getElementById('btn-win-replay').addEventListener('click', () => {
+      loadLevel(selectedLevelIndex);
+    });
+
+    document.getElementById('btn-next-level').addEventListener('click', () => {
+      if (selectedLevelIndex < LEVELS.length - 1) {
+        loadLevel(selectedLevelIndex + 1);
+      } else {
+        // Completed all 5 levels -> return to stage selector
+        document.getElementById('btn-stages').click();
+      }
+    });
+
+    document.getElementById('btn-mute').addEventListener('click', () => {
+      const muted = sfx.toggleMute();
+      document.getElementById('icon-sound-on').classList.toggle('hidden', muted);
+      document.getElementById('icon-sound-off').classList.toggle('hidden', !muted);
+    });
+
+    // Keyboard Listeners
+    window.addEventListener('keydown', (e) => {
+      if (['ArrowLeft', 'KeyA'].includes(e.code)) keys.left = true;
+      if (['ArrowRight', 'KeyD'].includes(e.code)) keys.right = true;
+      if (['ArrowUp', 'KeyW'].includes(e.code)) keys.up = true;
+      if (['ArrowDown', 'KeyS'].includes(e.code)) keys.down = true;
+      if (e.code === 'KeyR' && gameState !== 'MENU') {
+        loadLevel(selectedLevelIndex);
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (['ArrowLeft', 'KeyA'].includes(e.code)) keys.left = false;
+      if (['ArrowRight', 'KeyD'].includes(e.code)) keys.right = false;
+      if (['ArrowUp', 'KeyW'].includes(e.code)) keys.up = false;
+      if (['ArrowDown', 'KeyS'].includes(e.code)) keys.down = false;
+    });
+
+    // Touch & Pointer Button Binding
+    function bindHoldButton(elemId, keyName) {
+      const el = document.getElementById(elemId);
+      const start = (e) => { e.preventDefault(); keys[keyName] = true; };
+      const end = (e) => { e.preventDefault(); keys[keyName] = false; };
+      el.addEventListener('pointerdown', start);
+      el.addEventListener('pointerup', end);
+      el.addEventListener('pointerleave', end);
+      el.addEventListener('pointercancel', end);
+    }
+    bindHoldButton('ctrl-left', 'left');
+    bindHoldButton('ctrl-right', 'right');
+    bindHoldButton('ctrl-accel', 'up');
+    bindHoldButton('ctrl-brake', 'down');
+
+    // =========================================================================
+    // 7. PARTICLE & FLOATING TEXT HELPERS
+    // =========================================================================
+    function spawnFloatingText(xNorm, yTrack, text, color = '#34d399') {
+      floatingTexts.push({
+        x: xNorm,
+        y: yTrack,
+        text,
+        color,
+        life: 1.15,
+        maxLife: 1.15
+      });
+    }
+
+    function spawnDust(xNorm, yTrack, color = 'rgba(217, 160, 91, 0.55)', count = 2) {
+      for (let i = 0; i < count; i++) {
+        particles.push({
+          x: xNorm + (Math.random() - 0.5) * 0.04,
+          y: yTrack - 14 + (Math.random() - 0.5) * 8,
+          vx: (Math.random() - 0.5) * 0.14,
+          vy: -35 - Math.random() * 45,
+          size: 4 + Math.random() * 6,
+          color,
+          life: 0.45 + Math.random() * 0.25,
+          maxLife: 0.7
+        });
+      }
+    }
+
+    // =========================================================================
+    // 8. MAIN SIMULATION UPDATE LOOP
+    // =========================================================================
+    function update(dt) {
+      if (gameState !== 'PLAYING') {
+        sfx.updateEngine(0, false);
+        return;
+      }
+
+      player.elapsedTime += dt;
+      if (player.boostTimer > 0) player.boostTimer -= dt;
+      if (player.invulnTimer > 0) player.invulnTimer -= dt;
+
+      // 1. Determine Throttle Mode (Turbo vs Cruise vs Coast)
+      let targetSpeed = 265;
+      let fuelBurnMult = 1.0;
+
+      if (player.boostTimer > 0) {
+        targetSpeed = 420;
+        fuelBurnMult = 0.65; // Boost pads give efficient speed!
+      } else if (keys.up) {
+        targetSpeed = 365;
+        fuelBurnMult = 1.85; // High throttle drains fuel rapidly
+      } else if (keys.down) {
+        targetSpeed = 165;
+        fuelBurnMult = 0.42; // Coasting conserves fuel
+      }
+
+      // Check road surface status
+      const roadStatus = checkOnRoad(currentLevel, player.x, player.y);
+      if (!roadStatus.onRoad) {
+        // Off-road deep sand drag penalty
+        targetSpeed *= 0.64;
+        fuelBurnMult *= 1.45;
+        player.offroadTimer += dt;
+      } else {
+        player.offroadTimer = 0;
+      }
+
+      if (player.inQuicksand) {
+        targetSpeed *= 0.48;
+        fuelBurnMult *= 2.15;
+      }
+
+      // Smoothly interpolate forward speed
+      player.speed += (targetSpeed - player.speed) * Math.min(1, dt * 6);
+
+      // 2. Lateral Steering & Crosswind Physics
+      const steerAccel = 2.6;
+      const steerDrag = 6.5;
+      let steerInput = 0;
+      if (keys.left) steerInput -= 1;
+      if (keys.right) steerInput += 1;
+
+      player.vx += steerInput * steerAccel * dt;
+      player.vx -= player.vx * steerDrag * dt;
+
+      // Environmental crosswind (Levels 4 & 5)
+      if (currentLevel.windX !== 0) {
+        player.vx += currentLevel.windX * dt * 1.15;
+      }
+
+      player.x += player.vx * dt;
+      // Clamp within desert canyon walls [-0.90, 0.90]
+      if (player.x < -0.90) {
+        player.x = -0.90;
+        player.vx = 0;
+      } else if (player.x > 0.90) {
+        player.x = 0.90;
+        player.vx = 0;
+      }
+
+      player.heading = player.vx * 0.48;
+
+      // 3. Advance Distance & Consume Fuel
+      player.y += player.speed * dt;
+      const fuelUsed = currentLevel.baseBurn * fuelBurnMult * dt;
+      player.fuel = Math.max(0, player.fuel - fuelUsed);
+
+      // Live score accumulation based on distance & efficiency
+      player.score = Math.floor((player.y / currentLevel.length) * 1000) + player.bonusScore;
+
+      // Audio & Tire Particles
+      sfx.updateEngine((player.speed - 140) / 280, true);
+      if (Math.random() < 0.75) {
+        const dustColor = player.inQuicksand
+          ? 'rgba(180, 120, 50, 0.7)'
+          : !roadStatus.onRoad
+          ? 'rgba(217, 145, 65, 0.65)'
+          : 'rgba(235, 195, 130, 0.4)';
+        spawnDust(player.x, player.y, dustColor, keys.up || player.boostTimer > 0 ? 2 : 1);
+      }
+
+      // Record subtle tire tracks
+      if (Math.random() < 0.65) {
+        skidMarks.push({ x: player.x, y: player.y - 12, alpha: 0.28 });
+        if (skidMarks.length > 140) skidMarks.shift();
+      }
+
+      // 4. Update & Collide Stage Entities (Pickups, Switches, Gates, Hazards)
+      player.inQuicksand = false;
+      player.inOasis = false;
+
+      const roadHalfPx = width * 0.44;
+      const playerPxX = width * 0.5 + player.x * roadHalfPx;
+
+      for (const item of stageItems) {
+        // Update moving Dust Devils
+        if (item.type === 'dustdevil') {
+          item.phase += dt * 2.2;
+          item.x = item.baseX + Math.sin(item.phase) * item.range;
+        }
+
+        // Only evaluate items near player longitudinally
+        const dy = Math.abs(item.y - player.y);
+        if (dy > 120) continue;
+
+        const itemPxX = width * 0.5 + item.x * roadHalfPx;
+        const dxPx = Math.abs(itemPxX - playerPxX);
+
+        if (item.type === 'fuel' && !item.collected) {
+          if (dxPx < 30 && dy < 32) {
+            item.collected = true;
+            const added = Math.min(player.maxFuel - player.fuel, item.amount);
+            player.fuel = Math.min(player.maxFuel, player.fuel + item.amount);
+            player.bonusScore += 150;
+            sfx.playFuel();
+            spawnFloatingText(item.x, item.y + 20, `+${Math.round(added)}L FUEL`, '#34d399');
+          }
+        } else if (item.type === 'boost') {
+          if (dxPx < 32 && dy < 28 && player.boostTimer <= 0.1) {
+            player.boostTimer = 1.65;
+            player.bonusScore += 100;
+            sfx.playBoost();
+            spawnFloatingText(item.x, item.y + 20, `TURBO PAD!`, '#fbbf24');
+          }
+        } else if (item.type === 'switch' && !item.triggered) {
+          if (dxPx < 36 && dy < 34) {
+            item.triggered = true;
+            unlockedGates.add(item.gateId);
+            player.bonusScore += 250;
+            sfx.playSwitch();
+            spawnFloatingText(item.x, item.y + 25, `${item.label} UNLOCKED!`, '#22d3ee');
+          }
+        } else if (item.type === 'gate') {
+          const isOpen = unlockedGates.has(item.gateId);
+          const gateHalfPx = (item.width * 0.5) * roadHalfPx;
+          if (!isOpen && dxPx < gateHalfPx && dy < 22) {
+            // Closed laser barrier blocks & bounces player back with fuel penalty
+            player.y = item.y - 26;
+            player.speed = 60;
+            if (player.invulnTimer <= 0) {
+              player.fuel = Math.max(0, player.fuel - 6);
+              player.invulnTimer = 0.8;
+              sfx.playCrash();
+              spawnFloatingText(player.x, player.y + 30, `LOCKED! HIT ${item.label} SWITCH`, '#fb7185');
+            }
+          }
+        } else if (item.type === 'oasis') {
+          if (dxPx < 46 && dy < 44) {
+            player.inOasis = true;
+            if (player.fuel < player.maxFuel) {
+              player.fuel = Math.min(player.maxFuel, player.fuel + 28 * dt);
+            }
+            if (!item.triggered) {
+              item.triggered = true;
+              player.bonusScore += 200;
+              sfx.playFuel();
+              spawnFloatingText(item.x, item.y + 25, `OASIS REFUEL!`, '#2dd4bf');
+            }
+          }
+        } else if (item.type === 'quicksand') {
+          if (dxPx < item.r + 12 && dy < item.r + 12) {
+            player.inQuicksand = true;
+          }
+        } else if (item.type === 'rock' || item.type === 'cactus') {
+          if (dxPx < item.r + 12 && dy < item.r + 14 && player.invulnTimer <= 0) {
+            player.invulnTimer = 0.95;
+            player.speed *= 0.42;
+            player.fuel = Math.max(0, player.fuel - 7.5);
+            // Push away laterally
+            player.vx = (playerPxX < itemPxX ? -0.65 : 0.65);
+            sfx.playCrash();
+            spawnDust(player.x, player.y, 'rgba(244, 63, 94, 0.7)', 8);
+            spawnFloatingText(player.x, item.y + 25, `-7.5L IMPACT!`, '#fb7185');
+          }
+        } else if (item.type === 'dustdevil') {
+          if (dxPx < item.r + 12 && dy < item.r + 14 && player.invulnTimer <= 0) {
+            player.invulnTimer = 1.0;
+            player.speed *= 0.55;
+            player.fuel = Math.max(0, player.fuel - 6.0);
+            player.vx = (Math.random() > 0.5 ? 0.9 : -0.9);
+            sfx.playCrash();
+            spawnFloatingText(player.x, item.y + 25, `WHIRLWIND! -6L`, '#f59e0b');
+          }
+        }
+      }
+
+      // 5. Update Particles & Floating Texts
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y += 42 * dt;
+        ft.life -= dt;
+        if (ft.life <= 0) floatingTexts.splice(i, 1);
+      }
+
+      // 6. Check Win & Lose Conditions
+      if (player.y >= currentLevel.length) {
+        triggerWin();
+        return;
+      }
+
+      if (player.fuel <= 0) {
+        triggerLose();
+        return;
+      }
+
+      updateHUD();
+    }
+
+    // =========================================================================
+    // 9. HUD & END-OF-STAGE STATE HANDLERS
+    // =========================================================================
+    function updateHUD() {
+      const pct = Math.max(0, Math.min(100, (player.fuel / player.maxFuel) * 100));
+      const fuelBar = document.getElementById('hud-fuel-bar');
+      const fuelText = document.getElementById('hud-fuel-text');
+      const fuelContainer = document.getElementById('hud-fuel-container');
+
+      fuelBar.style.width = `${pct}%`;
+      fuelText.textContent = `${player.fuel.toFixed(1)} / ${player.maxFuel} L`;
+
+      if (pct <= 22) {
+        fuelBar.className = 'h-full rounded-full bg-gradient-to-r from-rose-600 to-red-500 transition-all duration-100';
+        fuelText.className = 'text-rose-400 font-bold';
+        fuelContainer.classList.add('fuel-critical', 'border-rose-500');
+      } else if (pct <= 45) {
+        fuelBar.className = 'h-full rounded-full bg-gradient-to-r from-amber-500 to-yellow-400 transition-all duration-100';
+        fuelText.className = 'text-amber-300';
+        fuelContainer.classList.remove('fuel-critical', 'border-rose-500');
+      } else {
+        fuelBar.className = 'h-full rounded-full bg-gradient-to-r from-emerald-500 to-lime-400 transition-all duration-100';
+        fuelText.className = 'text-emerald-400';
+        fuelContainer.classList.remove('fuel-critical', 'border-rose-500');
+      }
+
+      const distPct = Math.min(100, Math.floor((player.y / currentLevel.length) * 100));
+      document.getElementById('hud-dist-bar').style.width = `${distPct}%`;
+      document.getElementById('hud-dist-text').textContent = `${distPct}%`;
+      document.getElementById('hud-timer').textContent = `${player.elapsedTime.toFixed(1)}s`;
+      document.getElementById('hud-score').textContent = player.score.toLocaleString();
+    }
+
+    function triggerWin() {
+      gameState = 'WIN';
+      sfx.updateEngine(0, false);
+      sfx.playWin();
+
+      const fuelBonus = Math.round(player.fuel * 20);
+      const speedBonus = Math.max(0, Math.round((60 - player.elapsedTime) * 10));
+      const finalScore = 1000 + fuelBonus + player.bonusScore + speedBonus;
+      player.score = finalScore;
+      updateHUD();
+
+      if (finalScore > bestScores[selectedLevelIndex]) {
+        bestScores[selectedLevelIndex] = finalScore;
+      }
+
+      const isFinalStage = selectedLevelIndex === LEVELS.length - 1;
+      document.getElementById('win-badge').textContent = isFinalStage
+        ? 'GRAND CHAMPION — ALL 5 STAGES CLEARED!'
+        : `STAGE ${currentLevel.id}/5 CLEARED!`;
+      document.getElementById('win-title').textContent = isFinalStage
+        ? 'DESERT RALLY MASTER!'
+        : `${currentLevel.name.toUpperCase()} COMPLETE`;
+      document.getElementById('win-subtitle').textContent = isFinalStage
+        ? 'You conquered every canyon, switchback, quicksand pit, and dust storm!'
+        : 'Outstanding route navigation and fuel conservation!';
+
+      document.getElementById('win-fuel').textContent = `${player.fuel.toFixed(1)} L (+${fuelBonus} pts)`;
+      document.getElementById('win-time').textContent = `${player.elapsedTime.toFixed(1)}s (+${speedBonus} pts)`;
+      document.getElementById('win-bonus').textContent = `+${player.bonusScore} pts`;
+      document.getElementById('win-score').textContent = finalScore.toLocaleString();
+
+      const nextBtn = document.getElementById('btn-next-level');
+      nextBtn.textContent = isFinalStage ? 'STAGE SELECTOR ►' : `STAGE ${currentLevel.id + 1} ►`;
+
+      document.getElementById('modal-win').classList.remove('hidden');
+    }
+
+    function triggerLose() {
+      gameState = 'LOSE';
+      sfx.updateEngine(0, false);
+      sfx.playLose();
+
+      const distPct = Math.min(99, Math.floor((player.y / currentLevel.length) * 100));
+      document.getElementById('lose-progress').textContent = `${distPct}%`;
+      document.getElementById('lose-time').textContent = `${player.elapsedTime.toFixed(1)}s`;
+      document.getElementById('modal-lose').classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // 10. CUSTOM 2D SPRITE & TERRAIN RENDERING ENGINE
+    // =========================================================================
+    function getThemePalette(theme) {
+      switch (theme) {
+        case 'mirage':
+          return { sand: '#d99b52', sandDark: '#c4833b', road: '#78553a', roadEdge: '#f59e0b' };
+        case 'dunes':
+          return { sand: '#e3a857', sandDark: '#cc8e3d', road: '#6e4e35', roadEdge: '#fbbf24' };
+        case 'storm':
+          return { sand: '#c28b59', sandDark: '#a87242', road: '#574335', roadEdge: '#d97706' };
+        case 'crucible':
+          return { sand: '#cf7c48', sandDark: '#b36232', road: '#4a352b', roadEdge: '#f97316' };
+        default: // canyon
+          return { sand: '#dfa058', sandDark: '#c9883e', road: '#755338', roadEdge: '#f59e0b' };
+      }
+    }
+
+    function draw() {
+      const palette = getThemePalette(currentLevel.theme);
+      const roadHalfPx = width * 0.44;
+      const playerScreenY = height * 0.76; // Player sits near bottom quarter looking ahead
+
+      // Helper to convert track (xNorm, yTrack) -> screen (sx, sy)
+      const toScreenX = (xNorm) => width * 0.5 + xNorm * roadHalfPx;
+      const toScreenY = (yTrack) => playerScreenY - (yTrack - player.y);
+
+      // 1. Desert Sand Background
+      ctx.fillStyle = palette.sand;
+      ctx.fillRect(0, 0, width, height);
+
+      // Scrolling Desert Dune Ripples & Mesa Shadows
+      ctx.fillStyle = palette.sandDark;
+      const rippleSpacing = 140;
+      const startRippleY = Math.floor((player.y - 300) / rippleSpacing) * rippleSpacing;
+      for (let ry = startRippleY; ry < player.y + height + 200; ry += rippleSpacing) {
+        const sy = toScreenY(ry);
+        ctx.beginPath();
+        ctx.ellipse(width * 0.14, sy, 75, 18, 0.15, 0, Math.PI * 2);
+        ctx.ellipse(width * 0.86, sy + 55, 85, 20, -0.15, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 2. Render Multi-Route Desert Track Ribbon
+      const sliceStep = 14;
+      const minVisY = player.y - (height - playerScreenY) - 40;
+      const maxVisY = player.y + playerScreenY + 60;
+      const firstSliceY = Math.floor(minVisY / sliceStep) * sliceStep;
+
+      for (let y = firstSliceY; y <= maxVisY; y += sliceStep) {
+        const segs0 = getRoadSegmentsAt(currentLevel, y);
+        const segs1 = getRoadSegmentsAt(currentLevel, y + sliceStep);
+        const sy0 = toScreenY(y);
+        const sy1 = toScreenY(y + sliceStep);
+
+        const count = Math.max(segs0.length, segs1.length);
+        for (let b = 0; b < count; b++) {
+          const s0 = segs0[Math.min(b, segs0.length - 1)];
+          const s1 = segs1[Math.min(b, segs1.length - 1)];
+
+          const x0L = toScreenX(s0.centerX - s0.halfWidth);
+          const x0R = toScreenX(s0.centerX + s0.halfWidth);
+          const x1L = toScreenX(s1.centerX - s1.halfWidth);
+          const x1R = toScreenX(s1.centerX + s1.halfWidth);
+
+          // Outer road shoulder border
+          ctx.fillStyle = palette.roadEdge;
+          ctx.beginPath();
+          ctx.moveTo(x0L - 5, sy0 + 1);
+          ctx.lineTo(x0R + 5, sy0 + 1);
+          ctx.lineTo(x1R + 5, sy1 - 1);
+          ctx.lineTo(x1L - 5, sy1 - 1);
+          ctx.closePath();
+          ctx.fill();
+
+          // Inner packed dirt track
+          ctx.fillStyle = palette.road;
+          ctx.beginPath();
+          ctx.moveTo(x0L, sy0 + 1);
+          ctx.lineTo(x0R, sy0 + 1);
+          ctx.lineTo(x1R, sy1 - 1);
+          ctx.lineTo(x1L, sy1 - 1);
+          ctx.closePath();
+          ctx.fill();
+
+          // Center dashed rally line
+          if (Math.floor(y / 42) % 2 === 0) {
+            ctx.strokeStyle = 'rgba(253, 230, 138, 0.35)';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(toScreenX(s0.centerX), sy0);
+            ctx.lineTo(toScreenX(s1.centerX), sy1);
+            ctx.stroke();
+          }
+        }
+      }
+
+      // 3. Draw Start & Finish Banners
+      drawBannerLine(0, 'START', '#10b981', toScreenY);
+      drawBannerLine(currentLevel.length, 'FINISH LINE', '#f59e0b', toScreenY);
+
+      // 4. Draw Fork Route Signposts (Telegraphing branch choices ahead!)
+      for (const f of currentLevel.forks) {
+        const signY = f.startY - 110;
+        if (signY >= minVisY && signY <= maxVisY) {
+          const sy = toScreenY(signY);
+          if (f.branches.length === 2) {
+            drawForkSign(toScreenX(-0.34), sy, `◄ ${f.labelLeft}`);
+            drawForkSign(toScreenX(0.34), sy, `${f.labelRight} ►`);
+          } else if (f.branches.length === 3) {
+            drawForkSign(toScreenX(-0.52), sy, `◄ ${f.labelLeft}`);
+            drawForkSign(toScreenX(0.0), sy - 26, `▲ ${f.labelCenter}`);
+            drawForkSign(toScreenX(0.52), sy, `${f.labelRight} ►`);
+          }
+        }
+      }
+
+      // 5. Tire Skid Marks
+      for (const sm of skidMarks) {
+        if (sm.y < minVisY || sm.y > maxVisY) continue;
+        const sx = toScreenX(sm.x);
+        const sy = toScreenY(sm.y);
+        ctx.fillStyle = `rgba(41, 26, 15, ${sm.alpha})`;
+        ctx.fillRect(sx - 9, sy, 3, 5);
+        ctx.fillRect(sx + 6, sy, 3, 5);
+      }
+
+      // 6. Stage Entities (Quicksand, Oasis, Switches, Gates, Fuel, Hazards)
+      for (const item of stageItems) {
+        if (item.collected) continue;
+        if (item.y < minVisY - 60 || item.y > maxVisY + 60) continue;
+
+        const sx = toScreenX(item.x);
+        const sy = toScreenY(item.y);
+
+        if (item.type === 'quicksand') {
+          drawQuicksand(sx, sy, item.r);
+        } else if (item.type === 'oasis') {
+          drawOasis(sx, sy);
+        } else if (item.type === 'boost') {
+          drawBoostPad(sx, sy);
+        } else if (item.type === 'switch') {
+          drawSolarSwitch(sx, sy, item.triggered, item.label);
+        } else if (item.type === 'gate') {
+          const isOpen = unlockedGates.has(item.gateId);
+          const gateW = item.width * roadHalfPx;
+          drawLaserGate(sx, sy, gateW, isOpen, item.label);
+        } else if (item.type === 'fuel') {
+          drawFuelCanister(sx, sy, item.amount);
+        } else if (item.type === 'rock') {
+          drawBoulder(sx, sy, item.r);
+        } else if (item.type === 'cactus') {
+          drawCactus(sx, sy, item.r);
+        } else if (item.type === 'dustdevil') {
+          drawDustDevil(sx, sy, item.r, item.phase);
+        }
+      }
+
+      // 7. Tutorial Hints on Track (Guided Stages)
+      if (currentLevel.tutorialHints) {
+        for (const hint of currentLevel.tutorialHints) {
+          if (hint.y >= minVisY && hint.y <= maxVisY) {
+            const sy = toScreenY(hint.y);
+            ctx.save();
+            ctx.font = '700 12px "Chakra Petch", sans-serif';
+            const textW = ctx.measureText(hint.text).width;
+            const boxW = Math.min(width - 24, textW + 24);
+            ctx.fillStyle = 'rgba(28, 19, 13, 0.85)';
+            ctx.strokeStyle = '#f59e0b';
+            ctx.lineWidth = 1.5;
+            roundRect(ctx, width * 0.5 - boxW * 0.5, sy - 16, boxW, 28, 10);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#fde68a';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(hint.text, width * 0.5, sy - 2, width - 36);
+            ctx.restore();
+          }
+        }
+      }
+
+      // 8. Dust & Exhaust Particles
+      for (const p of particles) {
+        const sx = toScreenX(p.x);
+        const sy = toScreenY(p.y);
+        const alpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = alpha;
+        ctx.beginPath();
+        ctx.arc(sx, sy, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // 9. Player Desert Rally Buggy Sprite
+      const playerPxX = toScreenX(player.x);
+      drawRallyBuggy(playerPxX, playerScreenY, player.heading);
+
+      // 10. Floating Feedback Popups (+Fuel, Unlocked, Impact)
+      for (const ft of floatingTexts) {
+        const sx = toScreenX(ft.x);
+        const sy = toScreenY(ft.y);
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, ft.life / 0.4);
+        ctx.font = '700 14px "Chakra Petch", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#1c130d';
+        ctx.fillText(ft.text, sx + 1.5, sy + 1.5);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, sx, sy);
+        ctx.restore();
+      }
+
+      // 11. Subtle Crosswind Indicator Overlay (Levels 4 & 5)
+      if (currentLevel.windX !== 0 && gameState === 'PLAYING') {
+        drawWindIndicator(currentLevel.windX);
+      }
+    }
+
+    // =========================================================================
+    // 11. SPRITE DRAWING PRIMITIVES
+    // =========================================================================
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function drawBannerLine(yTrack, label, color, toScreenY) {
+      const sy = toScreenY(yTrack);
+      if (sy < -40 || sy > height + 40) return;
+      const roadW = width * 0.28;
+      const leftX = width * 0.5 - roadW;
+      const rightX = width * 0.5 + roadW;
+
+      // Checkered strip
+      const sq = 10;
+      const cols = Math.floor((rightX - leftX) / sq);
+      for (let c = 0; c < cols; c++) {
+        ctx.fillStyle = c % 2 === 0 ? '#ffffff' : '#1c1917';
+        ctx.fillRect(leftX + c * sq, sy - 6, sq, 6);
+        ctx.fillStyle = c % 2 === 0 ? '#1c1917' : '#ffffff';
+        ctx.fillRect(leftX + c * sq, sy, sq, 6);
+      }
+
+      ctx.fillStyle = color;
+      ctx.font = '700 13px "Chakra Petch", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, width * 0.5, sy - 12);
+    }
+
+    function drawForkSign(sx, sy, text) {
+      ctx.save();
+      ctx.font = '700 11px "Chakra Petch", sans-serif';
+      const w = ctx.measureText(text).width + 16;
+      ctx.fillStyle = 'rgba(28, 19, 13, 0.88)';
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 1.5;
+      roundRect(ctx, sx - w * 0.5, sy - 11, w, 22, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#fef3c7';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, sx, sy);
+      ctx.restore();
+    }
+
+    function drawFuelCanister(sx, sy, amount) {
+      const bob = Math.sin(performance.now() * 0.006) * 3;
+      ctx.save();
+      ctx.translate(sx, sy + bob);
+
+      // Glow aura
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.25)';
+      ctx.beginPath();
+      ctx.arc(0, 0, 22, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Jerrycan body
+      ctx.fillStyle = '#10b981';
+      ctx.strokeStyle = '#064e3b';
+      ctx.lineWidth = 2;
+      roundRect(ctx, -11, -13, 22, 26, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Jerrycan X emboss & cap
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(3, -17, 6, 4);
+      ctx.strokeStyle = '#a7f3d0';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-6, -6);
+      ctx.lineTo(6, 6);
+      ctx.moveTo(6, -6);
+      ctx.lineTo(-6, 6);
+      ctx.stroke();
+
+      // Label
+      ctx.fillStyle = '#ecfdf5';
+      ctx.font = '700 10px "Chakra Petch", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`+${amount}L`, 0, 24);
+      ctx.restore();
+    }
+
+    function drawBoostPad(sx, sy) {
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.25)';
+      roundRect(ctx, -18, -16, 36, 32, 8);
+      ctx.fill();
+
+      // Animated chevrons
+      const pulse = (Math.floor(performance.now() / 160) % 2) === 0;
+      ctx.strokeStyle = pulse ? '#fef08a' : '#f59e0b';
+      ctx.lineWidth = 3;
+      for (let row = -1; row <= 0; row++) {
+        ctx.beginPath();
+        ctx.moveTo(-10, row * 10 + 8);
+        ctx.lineTo(0, row * 10);
+        ctx.lineTo(10, row * 10 + 8);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawSolarSwitch(sx, sy, triggered, label) {
+      ctx.save();
+      ctx.translate(sx, sy);
+
+      // Outer pressure plate
+      ctx.fillStyle = triggered ? 'rgba(16, 185, 129, 0.3)' : 'rgba(6, 182, 212, 0.32)';
+      ctx.strokeStyle = triggered ? '#34d399' : '#22d3ee';
+      ctx.lineWidth = 2.5;
+      roundRect(ctx, -22, -20, 44, 40, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner solar core
+      ctx.fillStyle = triggered ? '#10b981' : '#06b6d4';
+      ctx.beginPath();
+      ctx.arc(0, 0, 10, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#cffafe';
+      ctx.font = '700 10px "Chakra Petch", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(triggered ? 'OPEN' : label, 0, 31);
+      ctx.restore();
+    }
+
+    function drawLaserGate(sx, sy, gateW, isOpen, label) {
+      ctx.save();
+      const leftPost = sx - gateW * 0.5;
+      const rightPost = sx + gateW * 0.5;
+
+      // Gate pylons
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = isOpen ? '#10b981' : '#f43f5e';
+      ctx.lineWidth = 2;
+      roundRect(ctx, leftPost - 7, sy - 10, 14, 20, 4);
+      ctx.fill();
+      ctx.stroke();
+      roundRect(ctx, rightPost - 7, sy - 10, 14, 20, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      if (!isOpen) {
+        // Active laser barrier
+        ctx.strokeStyle = '#fb7185';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(leftPost + 7, sy);
+        ctx.lineTo(rightPost - 7, sy);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffe4e6';
+        ctx.font = '700 10px "Chakra Petch", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`LOCKED (${label})`, sx, sy - 12);
+      } else {
+        ctx.fillStyle = '#6ee7b7';
+        ctx.font = '700 10px "Chakra Petch", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`OPEN`, sx, sy - 12);
+      }
+      ctx.restore();
+    }
+
+    function drawOasis(sx, sy) {
+      ctx.save();
+      ctx.translate(sx, sy);
+      // Lush green grass ring
+      ctx.fillStyle = '#15803d';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 44, 34, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Turquoise spring water
+      ctx.fillStyle = '#06b6d4';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 30, 22, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#ecfeff';
+      ctx.font = '700 11px "Chakra Petch", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('OASIS +FUEL', 0, 4);
+      ctx.restore();
+    }
+
+    function drawQuicksand(sx, sy, r) {
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.fillStyle = '#92400e';
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#d97706';
+      ctx.lineWidth = 2;
+      const swirl = (performance.now() * 0.002) % (Math.PI * 2);
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.65, swirl, swirl + Math.PI * 1.4);
+      ctx.stroke();
+
+      ctx.fillStyle = '#fde68a';
+      ctx.font = '700 9px "Chakra Petch", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('QUICKSAND', 0, 3);
+      ctx.restore();
+    }
+
+    function drawBoulder(sx, sy, r) {
+      ctx.save();
+      ctx.translate(sx, sy);
+      // Shadow
+      ctx.fillStyle = 'rgba(28, 19, 13, 0.35)';
+      ctx.beginPath();
+      ctx.ellipse(4, 6, r, r * 0.85, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Polygon rock
+      ctx.fillStyle = '#78716c';
+      ctx.strokeStyle = '#44403c';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      const sides = 7;
+      for (let i = 0; i < sides; i++) {
+        const ang = (i / sides) * Math.PI * 2;
+        const rad = r * (i % 2 === 0 ? 1.0 : 0.84);
+        const px = Math.cos(ang) * rad;
+        const py = Math.sin(ang) * rad;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Highlight facet
+      ctx.fillStyle = '#a8a29e';
+      ctx.beginPath();
+      ctx.arc(-r * 0.25, -r * 0.25, r * 0.32, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawCactus(sx, sy, r) {
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.fillStyle = '#16a34a';
+      ctx.strokeStyle = '#14532d';
+      ctx.lineWidth = 2;
+      roundRect(ctx, -6, -r, 12, r * 2, 6);
+      ctx.fill();
+      ctx.stroke();
+      roundRect(ctx, -r * 0.85, -5, r * 1.7, 9, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawDustDevil(sx, sy, r, phase) {
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(phase * 3);
+      for (let ring = 3; ring >= 1; ring--) {
+        ctx.strokeStyle = `rgba(254, 243, 199, ${0.22 * ring})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, (r * ring) / 3, 0, Math.PI * 1.5);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawRallyBuggy(sx, sy, heading) {
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(heading);
+
+      // Blink slightly if invulnerable after impact
+      if (player.invulnTimer > 0 && Math.floor(player.invulnTimer * 14) % 2 === 0) {
+        ctx.globalAlpha = 0.55;
+      }
+
+      // Drop shadow
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+      roundRect(ctx, -14, -22, 32, 48, 8);
+      ctx.fill();
+
+      // 4 Off-road Knobby Tires
+      ctx.fillStyle = '#1c1917';
+      roundRect(ctx, -19, -18, 6, 13, 2);
+      ctx.fill();
+      roundRect(ctx, 13, -18, 6, 13, 2);
+      ctx.fill();
+      roundRect(ctx, -19, 8, 6, 14, 2);
+      ctx.fill();
+      roundRect(ctx, 13, 8, 6, 14, 2);
+      ctx.fill();
+
+      // Main Rally Chassis
+      ctx.fillStyle = '#f97316'; // Vibrant Rally Orange
+      ctx.strokeStyle = '#7c2d12';
+      ctx.lineWidth = 2;
+      roundRect(ctx, -13, -23, 26, 46, 7);
+      ctx.fill();
+      ctx.stroke();
+
+      // Racing Stripes
+      ctx.fillStyle = '#fef3c7';
+      ctx.fillRect(-4, -22, 3, 44);
+      ctx.fillRect(1, -22, 3, 44);
+
+      // Windshield / Roll Cage
+      ctx.fillStyle = '#0f172a';
+      roundRect(ctx, -9, -10, 18, 12, 3);
+      ctx.fill();
+
+      // Roof Spare Tire
+      ctx.fillStyle = '#292524';
+      ctx.beginPath();
+      ctx.arc(0, 11, 7, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Headlight Beams
+      ctx.fillStyle = 'rgba(254, 249, 195, 0.35)';
+      ctx.beginPath();
+      ctx.moveTo(-8, -23);
+      ctx.lineTo(-18, -58);
+      ctx.lineTo(-2, -58);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(8, -23);
+      ctx.lineTo(2, -58);
+      ctx.lineTo(18, -58);
+      ctx.closePath();
+      ctx.fill();
+
+      // Turbo Exhaust Flame
+      if (keys.up || player.boostTimer > 0) {
+        ctx.fillStyle = player.boostTimer > 0 ? '#38bdf8' : '#fbbf24';
+        ctx.beginPath();
+        ctx.moveTo(-5, 23);
+        ctx.lineTo(0, 34 + Math.random() * 10);
+        ctx.lineTo(5, 23);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    function drawWindIndicator(windX) {
+      ctx.save();
+      const dirText = windX > 0 ? 'CROSSWIND ►►►' : '◄◄◄ CROSSWIND';
+      ctx.fillStyle = 'rgba(28, 19, 13, 0.78)';
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.5)';
+      ctx.lineWidth = 1;
+      roundRect(ctx, width * 0.5 - 68, 10, 136, 24, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#fde68a';
+      ctx.font = '700 11px "Chakra Petch", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(dirText, width * 0.5, 22);
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // 12. MAIN ANIMATION LOOP & WINDOW ONLOAD BOOTSTRAP
+    // =========================================================================
+    let lastTimestamp = 0;
+
+    function gameLoop(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+      lastTimestamp = timestamp;
+
+      update(dt);
+      draw();
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    window.onload = function () {
+      resizeCanvas();
+      renderLevelSelector();
+      // Draw initial backdrop behind the start briefing modal
+      draw();
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
