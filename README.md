@@ -19,3 +19,12 @@ Open `g0062_desert_rally.html` directly in any modern browser.
 - **Fuel Jerrycans & Oases:** Jerrycans grant instant fuel (`+150` bonus pts); Oasis zones continuously refill up to `maxFuel` (`28 L/s`)
 - **Boost Pads:** Increase target speed to `420` for `1.65s` with efficient `0.65×` fuel burn
 - **Solar Switches & Laser Gates:** Driving over Cyan Solar Plates unlocks corresponding Laser Gates ahead (`+250` bonus pts)
+
+## Desert Hazards & Crosswinds
+
+- **Off-Road Sand:** Leaving the track cuts speed (`0.64×`) and increases fuel burn (`1.45×`)
+- **Quicksand Pits:** Cut speed (`0.48×`) and spike fuel burn (`2.15×`)
+- **Boulders & Cacti:** Knock back laterally, reduce speed (`0.42×`), and spill `7.5 L` fuel
+- **Roaming Dust Devils:** Oscillate across lanes; impacts spill `6.0 L` fuel
+- **Closed Laser Gates:** Bounce the buggy back and spill `6.0 L` fuel
+- **Crosswinds (Stages 4–5):** Apply steady lateral drift (`windX`) requiring counter-steering
