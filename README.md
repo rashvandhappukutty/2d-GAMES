@@ -28,3 +28,15 @@ Open `g0062_desert_rally.html` directly in any modern browser.
 - **Roaming Dust Devils:** Oscillate across lanes; impacts spill `6.0 L` fuel
 - **Closed Laser Gates:** Bounce the buggy back and spill `6.0 L` fuel
 - **Crosswinds (Stages 4–5):** Apply steady lateral drift (`windX`) requiring counter-steering
+
+## Stages & Scoring
+
+| Stage | Name | Length | Max Fuel | Base Burn | Wind |
+|---|---|---|---|---|---|
+| 1 | Sunbaked Canyon | 5400 | 100 L | 3.10 L/s | 0 |
+| 2 | Mirage Switchbacks | 6200 | 75 L | 3.25 L/s | 0 |
+| 3 | Scorpion Dunes | 7000 | 80 L | 3.40 L/s | 0 |
+| 4 | Dust Devil Basin | 7600 | 82 L | 3.50 L/s | +0.22 |
+| 5 | Grand Sahara Crucible | 8600 | 85 L | 3.65 L/s | -0.18 |
+
+**Win Score:** `1000 + round(fuel * 20) + bonusScore + max(0, round((60 - elapsedTime) * 10))`
