@@ -12,3 +12,10 @@ Open `g0062_desert_rally.html` directly in any modern browser.
 - **Turbo Throttle:** Hold `W` / `▲` or `TURBO` (`365` target speed, `1.85×` fuel burn)
 - **Coast (Save Fuel):** Hold `S` / `▼` or `COAST` (`165` target speed, `0.42×` fuel burn)
 - **Restart Stage:** Press `R` or click `RESTART`
+
+## Route Forks, Solar Switches & Refueling
+
+- **2-Way & 3-Way Forks:** Smoothstep track splits let you choose between hazard-heavy shortcuts and longer fuel-rich oasis paths
+- **Fuel Jerrycans & Oases:** Jerrycans grant instant fuel (`+150` bonus pts); Oasis zones continuously refill up to `maxFuel` (`28 L/s`)
+- **Boost Pads:** Increase target speed to `420` for `1.65s` with efficient `0.65×` fuel burn
+- **Solar Switches & Laser Gates:** Driving over Cyan Solar Plates unlocks corresponding Laser Gates ahead (`+250` bonus pts)
